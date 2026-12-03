@@ -14,6 +14,7 @@ export function Switch({
   disabled,
   label,
   description,
+  ariaLabel,
 }: {
   name?: string;
   checked?: boolean;
@@ -22,6 +23,8 @@ export function Switch({
   disabled?: boolean;
   label?: ReactNode;
   description?: ReactNode;
+  /** Names the switch when its label is elsewhere on the page. */
+  ariaLabel?: string;
 }) {
   return (
     <label className={`group inline-flex items-start gap-3 ${disabled ? "opacity-60" : "cursor-pointer"}`}>
@@ -33,6 +36,7 @@ export function Switch({
           checked={checked}
           defaultChecked={defaultChecked}
           disabled={disabled}
+          aria-label={ariaLabel}
           onChange={(e) => onCheckedChange?.(e.target.checked)}
           className="peer sr-only"
         />

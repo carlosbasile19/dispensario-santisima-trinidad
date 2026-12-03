@@ -5,6 +5,7 @@ import { cache } from "react";
 import { isIsoDate, isServiceArea, isTime, isUuid } from "@/lib/crm/clinic";
 import { isSlotLength } from "@/lib/crm/schedule";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { clinicContact, MAIN_CLINIC, type ClinicContact } from "./contact";
 import { isSlug } from "./slug";
 import type { BookingCalendar, BookingService, DirectoryEntry } from "./types";
 
@@ -57,6 +58,7 @@ function parseCalendar(value: unknown): BookingCalendar | null {
     today: c.today,
     horizonDays: typeof c.horizon_days === "number" ? c.horizon_days : 30,
     services: (Array.isArray(c.services) ? c.services : []).map(parseService).filter((s) => s !== null),
+    clinic: clinicContact(c.clinic) ?? MAIN_CLINIC,
   };
 }
 
@@ -76,12 +78,39 @@ export const getBookingCalendar = cache(async (slug: string): Promise<BookingCal
   return parseCalendar(data);
 });
 
-/** The calendars taking bookings, for /agendar. */
-export const getBookingDirectory = cache(async (): Promise<DirectoryEntry[] | Unavailable> => {
+/**
+ * A partner clinic by the slug in its links (/c/<slug>/…), as its public
+ * pages present it. Null when there is no such clinic, it is the main one
+ * (whose pages are /agendar and /informacion) or it is suspended.
+ */
+export const getPartnerClinic = cache(
+  async (slug: string): Promise<{ contact: ClinicContact; specialty: string | null; features: string[] } | null | Unavailable> => {
+    if (!isSlug(slug)) return null;
+    await io();
+    const admin = createAdminClient();
+    if (!admin) return "unavailable";
+    const { data, error } = await admin.rpc("public_clinic", { clinic_slug: slug });
+    if (error) {
+      console.error("public_clinic failed", error.code, error.message);
+      return "unavailable";
+    }
+    const contact = clinicContact(data);
+    const raw = record(data);
+    if (!contact || contact.isPrimary || !raw) return null;
+    return {
+      contact,
+      specialty: text(raw.specialty),
+      features: Array.isArray(raw.features) ? raw.features.filter((f): f is string => typeof f === "string") : [],
+    };
+  },
+);
+
+/** The calendars taking bookings, for /agendar: the main clinic's, or a partner clinic's by its slug. */
+export const getBookingDirectory = cache(async (clinicSlug?: string): Promise<DirectoryEntry[] | Unavailable> => {
   await io();
   const admin = createAdminClient();
   if (!admin) return "unavailable";
-  const { data, error } = await admin.rpc("booking_directory");
+  const { data, error } = await admin.rpc("booking_directory", { clinic_slug: clinicSlug });
   if (error) {
     console.error("booking_directory failed", error.code, error.message);
     return "unavailable";

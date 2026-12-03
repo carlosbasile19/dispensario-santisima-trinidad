@@ -5,7 +5,8 @@ import { useState, useTransition, type FormEvent } from "react";
 
 import { Icon, type IconName } from "@/components/crm/icons";
 import { formatPhoneInput } from "@/lib/booking/phone";
-import { WHATSAPP_URL } from "@/lib/site-config";
+import { useClinicContact } from "@/components/clinic-contact";
+import { clinicSlugOf } from "@/lib/booking/contact";
 import { requestInformation, type InfoResult } from "./actions";
 
 const input =
@@ -23,6 +24,7 @@ export function InfoForm({ campaign, utmSource, area }: { campaign: string; utmS
   const [result, setResult] = useState<InfoResult | null>(null);
   const [phone, setPhone] = useState("");
   const [interest, setInterest] = useState(area);
+  const clinic = useClinicContact();
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -39,6 +41,7 @@ export function InfoForm({ campaign, utmSource, area }: { campaign: string; utmS
           consent: data.get("consent") === "on",
           campaign,
           utmSource,
+          clinic: clinicSlugOf(clinic),
           website: String(data.get("website") ?? ""),
         }),
       );
@@ -58,19 +61,21 @@ export function InfoForm({ campaign, utmSource, area }: { campaign: string; utmS
             : "Una persona de nuestro equipo te contacta muy pronto al número que nos diste."}
         </p>
         <div className="mt-7 flex flex-wrap gap-3">
-          <Link href="/agendar" className="inline-flex h-12 items-center gap-2 rounded-xl bg-navy px-5 text-[15px] font-medium text-white hover:bg-teal">
+          <Link href={`${clinic.basePath}/agendar`} className="inline-flex h-12 items-center gap-2 rounded-xl bg-navy px-5 text-[15px] font-medium text-white hover:bg-teal">
             <Icon name="calendar-check" className="size-5" />
             Agendar mi cita ahora
           </Link>
-          <a
-            href={WHATSAPP_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex h-12 items-center gap-2 rounded-xl border border-outline bg-white px-5 text-[15px] font-medium text-navy hover:border-navy"
-          >
-            <Icon name="chat" className="size-5 text-teal" />
-            Escribirnos por WhatsApp
-          </a>
+          {clinic.whatsappUrl && (
+            <a
+              href={clinic.whatsappUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-12 items-center gap-2 rounded-xl border border-outline bg-white px-5 text-[15px] font-medium text-navy hover:border-navy"
+            >
+              <Icon name="chat" className="size-5 text-teal" />
+              Escribirnos por WhatsApp
+            </a>
+          )}
         </div>
       </div>
     );
@@ -79,7 +84,8 @@ export function InfoForm({ campaign, utmSource, area }: { campaign: string; utmS
   const problem = result && !result.ok ? result : null;
   return (
     <form onSubmit={submit} className="flex flex-col gap-5 rounded-2xl border border-line bg-white p-5 sm:p-8" noValidate>
-      <fieldset>
+      {/* The three areas are the main clinic's; a partner clinic asks in the message. */}
+      <fieldset hidden={!clinic.isPrimary}>
         <legend className="mb-2 text-[14px] font-medium text-navy">¿Sobre qué quieres información?</legend>
         <div className="grid grid-cols-3 gap-2">
           {AREAS.map((a) => (
@@ -160,7 +166,7 @@ export function InfoForm({ campaign, utmSource, area }: { campaign: string; utmS
       <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-cream px-4 py-3.5 text-[14px] leading-snug text-ink">
         <input type="checkbox" name="consent" defaultChecked className="mt-0.5 size-5 shrink-0 accent-[#1f7a80]" />
         <span>
-          Acepto que el Centro Médico Integral Santísima Trinidad me escriba por <span className="font-medium text-navy">WhatsApp</span> para
+          Acepto que {clinic.isPrimary ? "el Centro Médico Integral Santísima Trinidad" : clinic.legalName} me escriba por <span className="font-medium text-navy">WhatsApp</span> para
           responder mi solicitud y ayudarme a agendar. Puedo responder BAJA cuando quiera.
         </span>
       </label>

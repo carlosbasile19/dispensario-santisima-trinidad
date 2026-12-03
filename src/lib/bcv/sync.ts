@@ -62,10 +62,14 @@ export async function syncBcvRates(deps: SyncDeps = {}): Promise<SyncReport> {
   }
 
   // Fecha valor → official rate, from what is stored and what is read now.
+  // Every clinic holds the same official rates (record_official_rate writes
+  // them all): the main clinic's rows are the ones read back.
   const known = new Map<string, OfficialRate>();
+  const { data: main } = await admin.from("clinics").select("id").eq("is_primary", true).abortSignal(signal).maybeSingle();
   const { data: stored, error: readError } = await admin
     .from("exchange_rates")
     .select("rate_date, bs_per_usd, source, fecha_valor")
+    .eq("clinic_id", main?.id ?? "00000000-0000-0000-0000-000000000000")
     .gte("rate_date", addDays(today, -MAX_CARRY_DAYS - 5))
     .abortSignal(signal);
   if (readError) {

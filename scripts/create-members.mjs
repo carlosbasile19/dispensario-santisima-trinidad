@@ -1,4 +1,6 @@
-// Creates the first platform members with a role and a temporary password.
+// Creates the first members of the main clinic with a role and a temporary
+// password. A member marked `platform: true` also gets the keys of the
+// platform (Plataforma: every clinic, their features, entering any of them).
 //
 //   SUPABASE_SECRET_KEY=... node scripts/create-members.mjs
 //
@@ -11,7 +13,7 @@ import { randomBytes } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 
 const MEMBERS = [
-  { name: "Carlos Basile", email: "carlos@cmisantisimatrinidad.com", role: "admin" },
+  { name: "Carlos Basile", email: "carlos@cmisantisimatrinidad.com", role: "admin", platform: true },
   { name: "Yaima Bruzon", email: "yaima@cmisantisimatrinidad.com", role: "admin" },
   { name: "José Morales", email: "josemorales@cmisantisimatrinidad.com", role: "director" },
 ];
@@ -27,6 +29,10 @@ const supabase = createClient(url, key, { auth: { persistSession: false, autoRef
 
 const { data: list, error: listError } = await supabase.auth.admin.listUsers({ perPage: 1000 });
 if (listError) throw listError;
+
+// Every member belongs to a clinic: these, to the one the platform started with.
+const { data: clinic, error: clinicError } = await supabase.from("clinics").select("id").eq("is_primary", true).single();
+if (clinicError) throw clinicError;
 
 for (const member of MEMBERS) {
   let user = list.users.find((u) => u.email?.toLowerCase() === member.email);
@@ -47,12 +53,19 @@ for (const member of MEMBERS) {
   // The profile row is created by the on_auth_user_created trigger.
   const { error } = await supabase
     .from("profiles")
-    .update({ role: member.role, full_name: member.name })
+    .update({ clinic_id: clinic.id, role: member.role, full_name: member.name })
     .eq("id", user.id);
   if (error) throw error;
 
+  if (member.platform) {
+    const { error: platformError } = await supabase
+      .from("platform_admins")
+      .upsert({ user_id: user.id }, { onConflict: "user_id", ignoreDuplicates: true });
+    if (platformError) throw platformError;
+  }
+
   console.log(
-    `${member.email}  ·  ${member.role}  ·  ` +
+    `${member.email}  ·  ${member.role}${member.platform ? " + plataforma" : ""}  ·  ` +
       (password ? `temporary password: ${password}` : "already existed, password unchanged"),
   );
 }

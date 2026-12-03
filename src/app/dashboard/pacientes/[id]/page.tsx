@@ -103,7 +103,7 @@ async function Patient({ params, searchParams, viewer }: { params: Params; searc
     listLabReports({ patientId: id, limit: 11 }),
     getPatientVisitSummary(id),
     // Leads are the front desk's and the administrators'; RLS hides them from the rest.
-    viewer.permissions.leads ? leadOfPatient(id) : null,
+    viewer.permissions.leads && viewer.has("leads") ? leadOfPatient(id) : null,
   ]);
   const upcoming = upcomingRows.slice(0, PAGE_SIZE);
   const past = pastRows.slice(0, PAGE_SIZE);
@@ -131,7 +131,7 @@ async function Patient({ params, searchParams, viewer }: { params: Params; searc
         description={`${summary.appointments} ${summary.appointments === 1 ? "cita" : "citas"}${money && owed > 0 ? ` · debe ${formatUsd(owed)}` : ""}`}
         actions={
           <>
-            {p.labReports && (
+            {p.labReports && viewer.has("lab") && (
               <Link
                 href={`/dashboard/laboratorio/nuevo?paciente=${patient.id}`}
                 className="inline-flex h-10 items-center gap-2 rounded-lg border border-outline bg-white px-4 text-sm font-medium text-navy hover:border-navy"
@@ -164,7 +164,7 @@ async function Patient({ params, searchParams, viewer }: { params: Params; searc
             )}
             <Pagination path={`/dashboard/pacientes/${id}`} filters={paginationFilters} page={upcomingPage} pageKey="citas" hasNext={upcomingRows.length > PAGE_SIZE} />
           </Card>
-          {(labReports.length > 0 || p.labReports) && (
+          {viewer.has("lab") && (labReports.length > 0 || p.labReports) && (
             <Card>
               <CardHeader title="Laboratorio" hint="Informes de resultados de este paciente" action={
                 labReports.length > 10 ? (

@@ -10,6 +10,7 @@ export const config = {
     // Only member routes need session refresh. Public pages, booking, assets,
     // webhooks and cron jobs must not wait for the authentication service.
     "/dashboard/:path*",
+    "/plataforma/:path*",
     "/imprimir/:path*",
     "/login",
     "/acceso-pendiente",

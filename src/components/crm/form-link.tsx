@@ -2,6 +2,7 @@
 
 import { useState, useSyncExternalStore } from "react";
 
+import { useClinicContact } from "@/components/clinic-contact";
 import { Icon } from "./icons";
 
 // The link of the public form /informacion, ready to paste in an ad, a bio or
@@ -14,7 +15,8 @@ const useOrigin = () => useSyncExternalStore(noSubscribe, () => window.location.
 
 export function FormLink({ code, label = "Copiar enlace del formulario", compact = false }: { code?: string; label?: string; compact?: boolean }) {
   const origin = useOrigin();
-  const url = `${origin}/informacion${code ? `?c=${code}` : ""}`;
+  const clinic = useClinicContact();
+  const url = `${origin}${clinic.basePath}/informacion${code ? `?c=${code}` : ""}`;
   const [copied, setCopied] = useState(false);
 
   const copy = async () => {

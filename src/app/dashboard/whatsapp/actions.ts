@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 
 import { isBookingPhone, normalizePhone } from "@/lib/booking/phone";
 import { isUuid } from "@/lib/crm/clinic";
+import { canUseWhatsApp, MAIN_CLINIC_ONLY } from "@/lib/crm/features";
 import { dbErrorMessage, type FormState } from "@/lib/crm/form-state";
 import { getViewer } from "@/lib/crm/viewer";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -45,9 +46,10 @@ const zernioProblem = (error: unknown, fallback: string) => {
   return fallback;
 };
 
+/** The connection of the administrator's clinic (RLS shows only that one). */
 async function connectedAccount() {
   const supabase = await createClient();
-  const { data } = await supabase.from("whatsapp_settings").select("connected, zernio_account_id").maybeSingle();
+  const { data } = await supabase.from("whatsapp_settings").select("clinic_id, connected, zernio_account_id").maybeSingle();
   return data?.zernio_account_id ? data : null;
 }
 
@@ -60,6 +62,7 @@ async function connectedAccount() {
 export async function connectWhatsApp(): Promise<FormState> {
   const viewer = await getViewer();
   if (!viewer.permissions.management) return { error: NO_ACCESS };
+  if (!canUseWhatsApp(viewer.clinic)) return { error: MAIN_CLINIC_ONLY.whatsapp ?? NO_ACCESS };
   const config = zernioConfig();
   if (!config) return { error: NOT_CONFIGURED };
 
@@ -105,7 +108,7 @@ export async function saveWhatsAppSwitches(_prev: FormState, formData: FormData)
       send_lead_messages: formData.get("send_lead_messages") === "on",
       capture_whatsapp_leads: formData.get("capture_whatsapp_leads") === "on",
     })
-    .eq("id", true);
+    .eq("clinic_id", viewer.clinic.id);
   if (error) return { error: dbErrorMessage(error) };
   refresh();
   return { message: "Guardado." };
@@ -158,7 +161,7 @@ export async function submitWhatsAppTemplates(): Promise<FormState> {
   if (!account?.connected || !account.zernio_account_id) return { error: NOT_CONNECTED };
 
   try {
-    const remote = await syncTemplateStatuses(admin, config.apiKey, account.zernio_account_id);
+    const remote = await syncTemplateStatuses(admin, config.apiKey, account.clinic_id, account.zernio_account_id);
     const submissions = TEMPLATE_KINDS.flatMap((kind) => {
       const existing = remote.find((t) => t.name === TEMPLATES[kind].name && t.language === TEMPLATE_LANGUAGE);
       const action = templateReviewAction(existing?.status);
@@ -177,7 +180,7 @@ export async function submitWhatsAppTemplates(): Promise<FormState> {
         // A marketing message may arrive late; only the visit and results messages expire.
         ttlSeconds: templateCategory(kind) === "UTILITY" ? TEMPLATE_TTL_SECONDS : undefined,
       });
-      await saveTemplateStatuses(admin, [created]);
+      await saveTemplateStatuses(admin, account.clinic_id, [created]);
     }
     refresh();
     return {
@@ -203,7 +206,7 @@ export async function refreshWhatsAppTemplates(): Promise<FormState> {
   const account = await connectedAccount();
   if (!account?.zernio_account_id) return { error: NOT_CONNECTED };
   try {
-    const remote = await syncTemplateStatuses(admin, config.apiKey, account.zernio_account_id);
+    const remote = await syncTemplateStatuses(admin, config.apiKey, account.clinic_id, account.zernio_account_id);
     refresh();
     const ours = TEMPLATE_KINDS.map((kind) => {
       const found = remote.find((t) => t.name === TEMPLATES[kind].name && t.language === TEMPLATE_LANGUAGE);

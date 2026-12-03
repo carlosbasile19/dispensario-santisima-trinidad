@@ -3,6 +3,7 @@
 
 import type { ServiceArea } from "@/lib/crm/clinic";
 import type { SlotLength } from "@/lib/crm/schedule";
+import type { ClinicContact } from "./contact";
 
 export type BookingService = {
   id: string;
@@ -28,6 +29,8 @@ export type BookingCalendar = {
   today: string;
   horizonDays: number;
   services: BookingService[];
+  /** The clinic the calendar belongs to. */
+  clinic: ClinicContact;
 };
 
 export type DirectoryEntry = {

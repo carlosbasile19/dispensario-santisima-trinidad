@@ -2,6 +2,7 @@
 
 import { useState, useSyncExternalStore } from "react";
 
+import { useClinicContact } from "@/components/clinic-contact";
 import { Icon } from "./icons";
 
 // The public link of a booking calendar, ready to send: copy it, share it
@@ -26,7 +27,8 @@ export function ShareLink({
   compact?: boolean;
 }) {
   const origin = useOrigin();
-  const path = `/agendar/${slug}`;
+  const clinic = useClinicContact();
+  const path = `${clinic.basePath}/agendar/${slug}`;
   const url = `${origin}${path}`;
   const [copied, setCopied] = useState(false);
 
@@ -40,7 +42,7 @@ export function ShareLink({
     }
   };
 
-  const message = `Agenda tu cita con ${name} en el Centro Médico Integral Santísima Trinidad: ${url}`;
+  const message = `Agenda tu cita con ${name} en ${clinic.isPrimary ? "el Centro Médico Integral Santísima Trinidad" : clinic.name}: ${url}`;
   const whatsapp = `https://wa.me/?text=${encodeURIComponent(message)}`;
   const host = origin.replace(/^https?:\/\//, "");
 

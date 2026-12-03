@@ -9,7 +9,7 @@ import { isBookingPhone, normalizePhone } from "@/lib/booking/phone";
 import type { BookedVisit, BookingCalendar, BookingService } from "@/lib/booking/types";
 import { AREA_ICON, formatDay } from "@/lib/crm/clinic";
 import { addMinutes, formatClock, monthOf, shiftDay, slotLabel } from "@/lib/crm/schedule";
-import { ADDRESS_SHORT, WHATSAPP_URL } from "@/lib/site-config";
+import { useClinicContact } from "@/components/clinic-contact";
 import { bookOnline } from "../actions";
 import { ProfessionalAvatar } from "../professional-avatar";
 import { BookingDone } from "./booking-done";
@@ -320,16 +320,19 @@ export function BookingFlow({ calendar, initialServiceId }: { calendar: BookingC
 
 /** The slot length, the address and the time zone of the visit. */
 function VisitInfo({ minutes, className }: { minutes: number; className: string }) {
+  const clinic = useClinicContact();
   return (
     <ul className={`flex-col gap-2.5 text-[14px] text-ink ${className}`}>
       <li className="flex items-center gap-2.5">
         <Icon name="clock" className="size-[18px] shrink-0 text-teal" />
         Cupos de {slotLabel(minutes)}
       </li>
-      <li className="flex items-start gap-2.5">
-        <Icon name="map-pin" className="mt-px size-[18px] shrink-0 text-teal" />
-        {ADDRESS_SHORT}
-      </li>
+      {(clinic.address || !clinic.isPrimary) && (
+        <li className="flex items-start gap-2.5">
+          <Icon name="map-pin" className="mt-px size-[18px] shrink-0 text-teal" />
+          {clinic.address ?? clinic.name}
+        </li>
+      )}
       <li className="flex items-center gap-2.5">
         <Icon name="globe" className="size-[18px] shrink-0 text-teal" />
         Hora de Venezuela
@@ -464,6 +467,7 @@ function SlotSummary({
 }
 
 function NoSlots() {
+  const clinic = useClinicContact();
   return (
     <div className="flex flex-col items-center px-4 py-14 text-center">
       <span className="grid size-12 place-items-center rounded-full bg-frost text-navy">
@@ -473,15 +477,28 @@ function NoSlots() {
       <p className="mt-1 max-w-[42ch] text-[14px] text-muted">
         Los cupos de las próximas semanas ya están tomados. Escríbenos y te buscamos un espacio.
       </p>
-      <a
-        href={WHATSAPP_URL}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="mt-5 inline-flex h-11 items-center gap-2 rounded-xl bg-navy px-5 text-[15px] font-medium text-white hover:bg-teal"
-      >
-        <Icon name="chat" className="size-4" />
-        Escríbenos por WhatsApp
-      </a>
+      {clinic.whatsappUrl ? (
+        <a
+          href={clinic.whatsappUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="mt-5 inline-flex h-11 items-center gap-2 rounded-xl bg-navy px-5 text-[15px] font-medium text-white hover:bg-teal"
+        >
+          <Icon name="chat" className="size-4" />
+          Escríbenos por WhatsApp
+        </a>
+      ) : (
+        clinic.phone &&
+        clinic.phoneTel && (
+          <a
+            href={clinic.phoneTel}
+            className="mt-5 inline-flex h-11 items-center gap-2 rounded-xl bg-navy px-5 text-[15px] font-medium text-white hover:bg-teal"
+          >
+            <Icon name="phone" className="size-4" />
+            {clinic.phone}
+          </a>
+        )
+      )}
     </div>
   );
 }

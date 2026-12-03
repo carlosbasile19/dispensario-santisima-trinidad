@@ -112,7 +112,7 @@ const NO_KEY = "Falta configurar SUPABASE_SECRET_KEY en el servidor.";
  */
 export async function inviteMember(_prev: MemberAccessState, formData: FormData): Promise<MemberAccessState> {
   const profile = await getCurrentProfile();
-  if (profile?.role !== "admin") return { error: "Solo un administrador puede crear cuentas." };
+  if (profile?.role !== "admin" || !profile.clinic) return { error: "Solo un administrador puede crear cuentas." };
 
   const name = String(formData.get("name") ?? "").trim();
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
@@ -135,15 +135,16 @@ export async function inviteMember(_prev: MemberAccessState, formData: FormData)
     return {
       error:
         error?.code === "email_exists"
-          ? "Ya existe una cuenta con ese correo. Asígnale el perfil en la lista."
+          ? "Ya existe una cuenta con ese correo. Si es de este centro, asígnale el perfil en la lista."
           : "No se pudo crear la cuenta. Inténtalo de nuevo.",
     };
   }
 
-  // The profile row is created by the on_auth_user_created trigger.
+  // The profile row is created by the on_auth_user_created trigger. The new
+  // member belongs to the clinic the administrator is working in.
   const { error: roleError } = await admin
     .from("profiles")
-    .update({ role, full_name: name })
+    .update({ clinic_id: profile.clinic.id, role, full_name: name })
     .eq("id", data.user.id);
   if (roleError) {
     return { error: "La cuenta se creó, pero no se pudo asignar el perfil. Asígnalo en la lista." };
@@ -162,8 +163,29 @@ export async function resetMemberPassword(_prev: MemberAccessState, formData: Fo
   }
   if (memberId === profile.id) return { error: "Cambia tu propia contraseña en Mi cuenta." };
 
+  // Only members of the administrator's own clinic: the service role below
+  // could reset anyone's password.
+  const supabase = await createClient();
+  const { data: member } = await supabase.from("profiles").select("id, clinic_id").eq("id", memberId).maybeSingle();
+  if (!member || !profile.clinic || member.clinic_id !== profile.clinic.id) {
+    return { error: "Esa cuenta no es de este centro." };
+  }
+
   const admin = createAdminClient();
   if (!admin) return { error: NO_KEY };
+
+  // An account that runs the platform can enter every clinic: a clinic's
+  // administrator must not be able to take it over. Read with the service
+  // role, because RLS shows platform_admins only to platform administrators.
+  if (!profile.isPlatformAdmin) {
+    const { data: platformAdmin, error: lookupError } = await admin
+      .from("platform_admins")
+      .select("user_id")
+      .eq("user_id", memberId)
+      .maybeSingle();
+    if (lookupError) return { error: "No se pudo restablecer la contraseña." };
+    if (platformAdmin) return { error: "Esa cuenta administra la plataforma: su contraseña no se cambia desde aquí." };
+  }
 
   const password = temporaryPassword();
   const { data, error } = await admin.auth.admin.updateUserById(memberId, { password });

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { signOut } from "@/app/(auth)/login/actions";
+import { ClinicContactProvider } from "@/components/clinic-contact";
 import { Icon } from "@/components/crm/icons";
 import { PhoneNav, PhoneNavPlaceholder } from "@/components/crm/phone-nav";
 import { SidebarNav } from "@/components/crm/sidebar-nav";
@@ -15,7 +16,7 @@ import mark from "../../../public/images/brand/mark.png";
 // Added to the home screen of a phone or tablet, the platform opens full
 // screen like an app (platform.webmanifest starts it at /dashboard).
 export const metadata: Metadata = {
-  title: { default: "Plataforma", template: "%s · Plataforma Santísima Trinidad" },
+  title: { default: "Plataforma", template: "%s · Plataforma" },
   robots: { index: false },
   manifest: "/platform.webmanifest",
   appleWebApp: { capable: true, title: "Trinidad", statusBarStyle: "default" },
@@ -37,7 +38,11 @@ export default function DashboardLayout({ children }: LayoutProps<"/dashboard">)
         <div className="flex h-14 items-center justify-between gap-3 px-4">
           <Link href="/dashboard" className="flex min-w-0 items-center gap-2.5">
             <Image src={mark} alt="" className="size-8 object-contain" sizes="32px" />
-            <span className="truncate font-serif text-[18px]">Santísima Trinidad</span>
+            <span className="truncate font-serif text-[18px]">
+              <Suspense fallback="Plataforma">
+                <ClinicName />
+              </Suspense>
+            </span>
           </Link>
           <Suspense fallback={<span className="size-9 rounded-full bg-sand" />}>
             <AccountLink />
@@ -49,7 +54,11 @@ export default function DashboardLayout({ children }: LayoutProps<"/dashboard">)
         <Link href="/dashboard" className="flex items-center justify-center gap-2.5 px-1 lg:justify-start">
           <Image src={mark} alt="" className="size-9 object-contain" sizes="36px" />
           <span className="hidden leading-tight lg:block">
-            <span className="block font-serif text-[17px]">Santísima Trinidad</span>
+            <span className="block font-serif text-[17px]">
+              <Suspense fallback={<span className="invisible">Plataforma</span>}>
+                <ClinicName />
+              </Suspense>
+            </span>
             <span className="block text-[11px] tracking-[0.14em] text-stone uppercase">Plataforma</span>
           </span>
         </Link>
@@ -59,14 +68,70 @@ export default function DashboardLayout({ children }: LayoutProps<"/dashboard">)
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
+        <Suspense fallback={null}>
+          <PartnerClinicBar />
+        </Suspense>
         <main className="mx-auto w-full max-w-[1240px] flex-1 px-4 pt-5 pb-[calc(7rem+env(safe-area-inset-bottom))] sm:px-8 md:py-8 lg:py-10">
-          <Suspense fallback={<PageSkeleton />}>{children}</Suspense>
+          <Suspense fallback={<PageSkeleton />}>
+            <ClinicLinks>{children}</ClinicLinks>
+          </Suspense>
         </main>
       </div>
 
       <Suspense fallback={<PhoneNavPlaceholder />}>
         <PhoneTabs />
       </Suspense>
+    </div>
+  );
+}
+
+// The links members copy for patients (a calendar's booking page, the
+// information form) point at the clinic's own public pages: /agendar for the
+// main clinic, /c/<slug>/agendar for a partner clinic.
+async function ClinicLinks({ children }: { children: React.ReactNode }) {
+  const viewer = await getViewer();
+  if (viewer.clinic.isPrimary) return children;
+  return (
+    <ClinicContactProvider
+      clinic={{
+        name: viewer.clinic.name,
+        legalName: viewer.clinic.name,
+        isPrimary: false,
+        basePath: `/c/${viewer.clinic.slug}`,
+        phone: null,
+        phoneTel: null,
+        whatsappUrl: null,
+        address: null,
+        mapsUrl: null,
+      }}
+    >
+      {children}
+    </ClinicContactProvider>
+  );
+}
+
+/** The clinic the member is working in: every clinic has its own name on the shell. */
+async function ClinicName() {
+  const viewer = await getViewer();
+  return viewer.clinic.name;
+}
+
+// A platform administrator inside a clinic that is not their own sees whose
+// records these are on every page, with the way back.
+async function PartnerClinicBar() {
+  const viewer = await getViewer();
+  if (!viewer.isPlatformAdmin || viewer.clinic.isPrimary) return null;
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-line bg-frost px-4 py-2 text-[13px] text-navy sm:px-8 print:hidden">
+      <p className="flex min-w-0 items-center gap-2">
+        <Icon name="globe" className="size-4 shrink-0 text-teal" />
+        <span className="truncate">
+          Estás trabajando en <strong className="font-medium">{viewer.clinic.name}</strong> como administrador de la plataforma.
+        </span>
+      </p>
+      <Link href="/plataforma" className="font-medium whitespace-nowrap text-teal hover:text-navy">
+        Cambiar de clínica
+      </Link>
     </div>
   );
 }
@@ -84,7 +149,7 @@ async function PhoneTabs() {
   const viewer = await getViewer();
   return (
     <PhoneNav
-      groups={navFor(viewer.role)}
+      groups={navFor(viewer.role, viewer.clinic.features, viewer.isPlatformAdmin)}
       viewer={{ name: viewer.name, avatarUrl: viewer.avatarUrl, role: ROLE_INFO[viewer.role].label }}
     />
   );
@@ -95,7 +160,7 @@ async function Sidebar() {
   return (
     <>
       <div className="flex-1">
-        <SidebarNav groups={navFor(viewer.role)} />
+        <SidebarNav groups={navFor(viewer.role, viewer.clinic.features, viewer.isPlatformAdmin)} />
       </div>
       <div className="flex flex-col items-center gap-2 border-t border-line pt-4 lg:flex-row lg:gap-2.5">
         <Avatar name={viewer.name} src={viewer.avatarUrl} />

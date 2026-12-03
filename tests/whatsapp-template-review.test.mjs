@@ -96,13 +96,15 @@ test("status sync clears resolved rejections without erasing webhook details omi
     }
     return { error: null };
   } }) };
-  await saveTemplateStatuses(admin, [
+  await saveTemplateStatuses(admin, "clinic-id", [
     { id: "a", name: "approved", language: "es", status: "APPROVED", reason: null },
     { id: "b", name: "pending", language: "es", status: "PENDING", reason: null },
     { id: "c", name: "rejected", language: "es", status: "REJECTED", reason: null },
     { id: "d", name: "known", language: "es", status: "REJECTED", reason: "TAG_CONTENT_MISMATCH" },
   ]);
   assert.equal(batches.length, 2);
+  // Every row names the clinic whose number the templates belong to.
+  assert.ok(batches.flat().every((row) => row.clinic_id === "clinic-id"));
   assert.equal(saved.get("approved").reason, null);
   assert.equal(saved.get("pending").reason, null);
   assert.equal(saved.get("rejected").reason, "INCORRECT_CATEGORY");
@@ -111,5 +113,5 @@ test("status sync clears resolved rejections without erasing webhook details omi
 
 test("a status persistence failure does not report success", async () => {
   const admin = { from: () => ({ upsert: async () => ({ error: { message: "unavailable" } }) }) };
-  await assert.rejects(saveTemplateStatuses(admin, [{ name: "lab", language: "es", status: "PENDING", reason: null }]), /whatsapp_templates: unavailable/);
+  await assert.rejects(saveTemplateStatuses(admin, "clinic-id", [{ name: "lab", language: "es", status: "PENDING", reason: null }]), /whatsapp_templates: unavailable/);
 });

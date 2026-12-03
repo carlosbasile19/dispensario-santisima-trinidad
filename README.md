@@ -89,6 +89,19 @@ supabase/
 - **No public sign-up.** Administrators create accounts in Miembros ("Crear cuenta") and can give a member a new temporary password there. Both use `SUPABASE_SECRET_KEY` on the server (`src/lib/supabase/admin.ts`), set in Vercel. The very first administrator is created by hand: add the user in Supabase → Authentication, then `update public.profiles set role = 'admin' where email = '…'`. `scripts/create-members.mjs` does the same from a terminal. Turn off "Allow new users to sign up" in Supabase → Authentication so the API matches the UI.
 - **Passkeys.** Members add them in Mi cuenta and can then use "Entrar con passkey". In Supabase → Authentication, enable passkeys and set the relying party ID to the production domain (no scheme) and its origin to `https://<production-domain>`. Passkeys are bound to that domain, so they do not work on preview deployments.
 
+## Platform and partner clinics
+
+The database holds several clinics: the main one (Santísima Trinidad) and its partner clinics. `/plataforma` is the layer above them, for the few people who run the platform (`platform_admins`).
+
+- **Clinics.** `clinics` has one row per clinic; exactly one is `is_primary`. Every table of clinic data carries `clinic_id`, and every member belongs to one clinic (`profiles.clinic_id`).
+- **Isolation.** Each of those tables has a restrictive RLS policy, `tenant_isolation`, ANDed with the policies that decide what each role sees: a row is reachable only from its own clinic. `clinic_id` is never written by members; it defaults to `current_clinic_id()`, and rows that hang from another row copy it from their parent (`tenant_inherit`). `tests/platform-clinics.test.mjs` runs two clinics side by side.
+- **Above RLS.** A `security definer` function, and anything the server runs with the service role (`createAdminClient()`), sees every clinic. Each one must name the clinic itself: filter by `clinic_id`, or start from a row whose clinic is known (a calendar, a lead, a report). The service role has no clinic of its own, so an insert without one fails.
+- **Platform administrators** see every clinic in `/plataforma`, create clinics, open accounts in them and switch their features. "Entrar" sets `platform_admins.active_clinic_id`: from then on they work inside that clinic as its administrator, and the dashboard says so. `scripts/create-members.mjs` gives the first one access; more are added in Plataforma → Equipo.
+- **Features.** `clinics.features` lists what a clinic uses (`src/lib/crm/features.ts`): online booking, laboratory, dictation, expenses and reports, leads, campaigns, WhatsApp. A feature that is off leaves the sidebar, its pages answer "not active" (`FeatureGate`, the layout of each feature's folder) and its tables answer nothing (`clinic_feature_on` in `tenant_isolation`). Agenda, patients, payments, prices and members are always on.
+- **Main clinic only, for now.** Laboratory (reports print the main clinic's letterhead) and WhatsApp (one Zernio profile holds one number) cannot be switched on for a partner clinic yet (`MAIN_CLINIC_ONLY`). The database and the WhatsApp code already route by clinic.
+- **Public pages.** The main clinic keeps `/agendar` and `/informacion`. A partner clinic's are `/c/<slug>/agendar` and `/c/<slug>/informacion`, with its own name and contact details (`src/lib/booking/contact.ts`); a calendar opened under the wrong one is redirected to its own.
+- **Deploying the migration.** `20261203210000_platform_clinics.sql` and this code depend on each other: apply the migration and deploy together, at a quiet hour.
+
 ## Agenda, prices and payments
 
 - **Patients** are registered by the front desk (`staff`) and administrators, from Pacientes or straight from "Nueva cita". Doctors see only patients they have a service with.
@@ -240,6 +253,7 @@ Confirmations and reminders to patients, and alerts of new visits to doctors, go
 - Every schema change is a migration in `supabase/migrations/`. Do not edit the schema from the dashboard.
 - The project's migration history must list exactly the files in `supabase/migrations/`, or `pnpm db:push` refuses to run. A migration applied any other way (for example through the Supabase MCP `apply_migration` tool) is recorded under the time it ran, so name its local file with that version.
 - History from before the `20261108195127` baseline belongs to an earlier schema. It is archived in the database in `supabase_migrations.schema_migrations_pre_baseline` and is not part of this repo.
+- A new table of clinic data gets `clinic_id` (default `public.current_clinic_id()`, or `tenant_inherit` from its parent) and the `tenant_isolation` policy. See "Platform and partner clinics".
 - Every table in `public` gets RLS plus explicit policies. The project also has an event trigger that turns RLS on for new tables automatically.
 - `public.profiles` is created automatically for each new auth user by the `on_auth_user_created` trigger.
 
