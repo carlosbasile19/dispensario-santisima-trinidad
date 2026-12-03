@@ -1,6 +1,8 @@
 import { cookies } from "next/headers";
 import { connection, NextResponse } from "next/server";
 
+import { getCurrentProfile } from "@/lib/auth";
+import { canUseWhatsApp } from "@/lib/crm/features";
 import { can, isRole } from "@/lib/crm/roles";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -38,8 +40,11 @@ export async function GET(request: Request) {
   const { data: claims } = await supabase.auth.getClaims();
   const userId = claims?.claims?.sub;
   if (!userId) return NextResponse.redirect(new URL("/login", request.url));
-  const { data: profile } = await supabase.from("profiles").select("role").eq("id", userId).maybeSingle();
-  if (!isRole(profile?.role) || !can(profile.role).management) return back(request, "error=forbidden");
+  // The number is connected to the clinic the administrator is working in.
+  const profile = await getCurrentProfile();
+  const clinic = profile?.clinic;
+  if (!clinic || !isRole(profile.role) || !can(profile.role).management) return back(request, "error=forbidden");
+  if (!canUseWhatsApp(clinic)) return back(request, "error=clinic");
 
   const failure = url.searchParams.get("error");
   if (failure) return back(request, `error=${encodeURIComponent(failure.slice(0, 60))}`);
@@ -72,14 +77,15 @@ export async function GET(request: Request) {
       disconnected_at: null,
       disconnect_reason: null,
     })
-    .eq("id", true);
+    .eq("clinic_id", clinic.id);
   if (error) {
     console.error("WhatsApp callback: could not save the connection", error.code, error.message);
-    return back(request, "error=save");
+    // 23505: the account is another clinic's number (whatsapp_settings_account_key).
+    return back(request, error.code === "23505" ? "error=whatsapp_number_already_connected" : "error=save");
   }
 
   try {
-    await syncTemplateStatuses(admin, config.apiKey, accountId);
+    await syncTemplateStatuses(admin, config.apiKey, clinic.id, accountId);
   } catch (syncError) {
     console.error("WhatsApp template sync failed", syncError instanceof Error ? syncError.message : syncError);
   }

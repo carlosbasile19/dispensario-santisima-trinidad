@@ -167,18 +167,22 @@ export async function saveLabSettings(_prev: FormState, formData: FormData): Pro
   if (name.length < 3) return { error: "Escribe el nombre del bioanalista." };
   if (title.length < 3) return { error: "Escribe su título." };
 
+  const signer = {
+    signer_name: name,
+    signer_title: title,
+    signer_id_number: field("signer_id_number", 40) || null,
+    signer_registry: field("signer_registry", 80) || null,
+    signer_college: field("signer_college", 80) || null,
+  };
   const supabase = await createClient();
-  const { error } = await supabase
-    .from("lab_settings")
-    .update({
-      signer_name: name,
-      signer_title: title,
-      signer_id_number: field("signer_id_number", 40) || null,
-      signer_registry: field("signer_registry", 80) || null,
-      signer_college: field("signer_college", 80) || null,
-    })
-    .eq("id", true);
+  // One row per clinic. A clinic that never had a signer gets its row now
+  // (clinic_id is set by the database to the member's clinic).
+  const { data: updated, error } = await supabase.from("lab_settings").update(signer).eq("clinic_id", viewer.clinic.id).select("clinic_id");
   if (error) return { error: labError(error) };
+  if (!updated?.length) {
+    const { error: insertError } = await supabase.from("lab_settings").insert(signer);
+    if (insertError) return { error: labError(insertError) };
+  }
   refresh();
   return { message: "Firma guardada. Se usará en los próximos informes que se validen." };
 }
@@ -212,7 +216,7 @@ export async function uploadLabSignature(_prev: FormState, formData: FormData): 
     .upload(path, data, { contentType: format === "png" ? "image/png" : "image/jpeg", upsert: false });
   if (uploadError) return { error: "No se pudo subir la firma. Inténtalo de nuevo." };
 
-  const { error } = await supabase.from("lab_settings").update({ signer_signature: path }).eq("id", true);
+  const { error } = await supabase.from("lab_settings").update({ signer_signature: path }).eq("clinic_id", viewer.clinic.id);
   if (error) {
     await admin.storage.from(SIGNATURE_BUCKET).remove([path]);
     return { error: labError(error, "No se pudo guardar la firma.") };
@@ -228,7 +232,7 @@ export async function removeLabSignature(): Promise<FormState> {
   if (viewer.role !== "admin") return { error: NO_SIGNATURE_ADMIN };
   const supabase = await createClient();
   const { data: current } = await supabase.from("lab_settings").select("signer_signature").maybeSingle();
-  const { error } = await supabase.from("lab_settings").update({ signer_signature: null }).eq("id", true);
+  const { error } = await supabase.from("lab_settings").update({ signer_signature: null }).eq("clinic_id", viewer.clinic.id);
   if (error) return { error: labError(error, "No se pudo quitar la firma.") };
   const admin = createAdminClient();
   if (admin && current?.signer_signature) await admin.storage.from(SIGNATURE_BUCKET).remove([current.signer_signature]);

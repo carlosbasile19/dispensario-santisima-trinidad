@@ -16,8 +16,81 @@ export type Database = {
   }
   public: {
     Tables: {
+      clinics: {
+        Row: {
+          address: string | null
+          created_at: string
+          created_by: string | null
+          features: string[]
+          id: string
+          is_primary: boolean
+          legal_name: string | null
+          name: string
+          phone: string | null
+          rif: string | null
+          slug: string
+          specialty: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          address?: string | null
+          created_at?: string
+          created_by?: string | null
+          features?: string[]
+          id?: string
+          is_primary?: boolean
+          legal_name?: string | null
+          name: string
+          phone?: string | null
+          rif?: string | null
+          slug: string
+          specialty?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          address?: string | null
+          created_at?: string
+          created_by?: string | null
+          features?: string[]
+          id?: string
+          is_primary?: boolean
+          legal_name?: string | null
+          name?: string
+          phone?: string | null
+          rif?: string | null
+          slug?: string
+          specialty?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      platform_admins: {
+        Row: {
+          active_clinic_id: string | null
+          created_at: string
+          created_by: string | null
+          user_id: string
+        }
+        Insert: {
+          active_clinic_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          user_id: string
+        }
+        Update: {
+          active_clinic_id?: string | null
+          created_at?: string
+          created_by?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
       ad_campaigns: {
         Row: {
+          clinic_id: string
           area: Database["public"]["Enums"]["service_area"] | null
           budget_usd: number | null
           channel: string
@@ -33,6 +106,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          clinic_id?: string
           area?: Database["public"]["Enums"]["service_area"] | null
           budget_usd?: number | null
           channel: string
@@ -48,6 +122,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          clinic_id?: string
           area?: Database["public"]["Enums"]["service_area"] | null
           budget_usd?: number | null
           channel?: string
@@ -74,6 +149,7 @@ export type Database = {
       }
       ad_spend: {
         Row: {
+          clinic_id: string
           amount_usd: number
           campaign_id: string
           created_at: string
@@ -83,6 +159,7 @@ export type Database = {
           spent_on: string
         }
         Insert: {
+          clinic_id?: string
           amount_usd: number
           campaign_id: string
           created_at?: string
@@ -92,6 +169,7 @@ export type Database = {
           spent_on: string
         }
         Update: {
+          clinic_id?: string
           amount_usd?: number
           campaign_id?: string
           created_at?: string
@@ -119,6 +197,7 @@ export type Database = {
       }
       lead_activities: {
         Row: {
+          clinic_id: string
           author_id: string | null
           body: string | null
           created_at: string
@@ -129,6 +208,7 @@ export type Database = {
           to_stage: string | null
         }
         Insert: {
+          clinic_id?: string
           author_id?: string | null
           body?: string | null
           created_at?: string
@@ -139,6 +219,7 @@ export type Database = {
           to_stage?: string | null
         }
         Update: {
+          clinic_id?: string
           author_id?: string | null
           body?: string | null
           created_at?: string
@@ -185,6 +266,7 @@ export type Database = {
       }
       lead_messages: {
         Row: {
+          clinic_id: string
           body: string
           conversation_id: string | null
           created_at: string
@@ -203,6 +285,7 @@ export type Database = {
           wamid: string | null
         }
         Insert: {
+          clinic_id?: string
           body: string
           conversation_id?: string | null
           created_at?: string
@@ -221,6 +304,7 @@ export type Database = {
           wamid?: string | null
         }
         Update: {
+          clinic_id?: string
           body?: string
           conversation_id?: string | null
           created_at?: string
@@ -257,6 +341,7 @@ export type Database = {
       }
       leads: {
         Row: {
+          clinic_id: string
           campaign_id: string | null
           converted_at: string | null
           created_at: string
@@ -283,6 +368,7 @@ export type Database = {
           whatsapp_conversation_id: string | null
         }
         Insert: {
+          clinic_id?: string
           campaign_id?: string | null
           converted_at?: string | null
           created_at?: string
@@ -309,6 +395,7 @@ export type Database = {
           whatsapp_conversation_id?: string | null
         }
         Update: {
+          clinic_id?: string
           campaign_id?: string | null
           converted_at?: string | null
           created_at?: string
@@ -367,6 +454,7 @@ export type Database = {
       }
       appointment_items: {
         Row: {
+          clinic_id: string
           appointment_id: string
           created_at: string
           id: string
@@ -376,6 +464,7 @@ export type Database = {
           service_id: string
         }
         Insert: {
+          clinic_id?: string
           appointment_id: string
           created_at?: string
           id?: string
@@ -385,6 +474,7 @@ export type Database = {
           service_id: string
         }
         Update: {
+          clinic_id?: string
           appointment_id?: string
           created_at?: string
           id?: string
@@ -426,6 +516,7 @@ export type Database = {
       }
       appointments: {
         Row: {
+          clinic_id: string
           created_at: string
           created_by: string | null
           duration_minutes: number
@@ -440,6 +531,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          clinic_id?: string
           created_at?: string
           created_by?: string | null
           duration_minutes?: number
@@ -454,6 +546,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          clinic_id?: string
           created_at?: string
           created_by?: string | null
           duration_minutes?: number
@@ -515,18 +608,21 @@ export type Database = {
       }
       calendar_hours: {
         Row: {
+          clinic_id: string
           calendar_id: string
           ends: string
           starts: string
           weekday: number
         }
         Insert: {
+          clinic_id?: string
           calendar_id: string
           ends: string
           starts: string
           weekday: number
         }
         Update: {
+          clinic_id?: string
           calendar_id?: string
           ends?: string
           starts?: string
@@ -544,6 +640,7 @@ export type Database = {
       }
       calendar_overrides: {
         Row: {
+          clinic_id: string
           calendar_id: string
           created_at: string
           day: string
@@ -553,6 +650,7 @@ export type Database = {
           starts: string | null
         }
         Insert: {
+          clinic_id?: string
           calendar_id: string
           created_at?: string
           day: string
@@ -562,6 +660,7 @@ export type Database = {
           starts?: string | null
         }
         Update: {
+          clinic_id?: string
           calendar_id?: string
           created_at?: string
           day?: string
@@ -582,18 +681,21 @@ export type Database = {
       }
       calendar_services: {
         Row: {
+          clinic_id: string
           calendar_id: string
           duration_minutes: number
           position: number
           service_id: string
         }
         Insert: {
+          clinic_id?: string
           calendar_id: string
           duration_minutes?: number
           position?: number
           service_id: string
         }
         Update: {
+          clinic_id?: string
           calendar_id?: string
           duration_minutes?: number
           position?: number
@@ -618,6 +720,7 @@ export type Database = {
       }
       calendars: {
         Row: {
+          clinic_id: string
           accepting: boolean
           created_at: string
           horizon_days: number
@@ -630,6 +733,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          clinic_id?: string
           accepting?: boolean
           created_at?: string
           horizon_days?: number
@@ -642,6 +746,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          clinic_id?: string
           accepting?: boolean
           created_at?: string
           horizon_days?: number
@@ -665,6 +770,7 @@ export type Database = {
       }
       exchange_rates: {
         Row: {
+          clinic_id: string
           bs_per_usd: number
           created_at: string
           fecha_valor: string | null
@@ -676,6 +782,7 @@ export type Database = {
           updated_by: string | null
         }
         Insert: {
+          clinic_id?: string
           bs_per_usd: number
           created_at?: string
           fecha_valor?: string | null
@@ -687,6 +794,7 @@ export type Database = {
           updated_by?: string | null
         }
         Update: {
+          clinic_id?: string
           bs_per_usd?: number
           created_at?: string
           fecha_valor?: string | null
@@ -709,6 +817,7 @@ export type Database = {
       }
       expenses: {
         Row: {
+          clinic_id: string
           amount_bs: number
           amount_usd: number
           created_at: string
@@ -724,6 +833,7 @@ export type Database = {
           supplier_id: string | null
         }
         Insert: {
+          clinic_id?: string
           amount_bs: number
           amount_usd: number
           created_at?: string
@@ -739,6 +849,7 @@ export type Database = {
           supplier_id?: string | null
         }
         Update: {
+          clinic_id?: string
           amount_bs?: number
           amount_usd?: number
           created_at?: string
@@ -779,6 +890,7 @@ export type Database = {
       }
       lab_report_deliveries: {
         Row: {
+          clinic_id: string
           automatic: boolean
           channel: string
           created_at: string
@@ -796,6 +908,7 @@ export type Database = {
           wamid: string | null
         }
         Insert: {
+          clinic_id?: string
           automatic?: boolean
           channel: string
           created_at?: string
@@ -813,6 +926,7 @@ export type Database = {
           wamid?: string | null
         }
         Update: {
+          clinic_id?: string
           automatic?: boolean
           channel?: string
           created_at?: string
@@ -848,6 +962,7 @@ export type Database = {
       }
       lab_report_versions: {
         Row: {
+          clinic_id: string
           finalized_at: string
           finalized_by: string | null
           notes: string | null
@@ -861,6 +976,7 @@ export type Database = {
           signer: Json
         }
         Insert: {
+          clinic_id?: string
           finalized_at: string
           finalized_by?: string | null
           notes?: string | null
@@ -874,6 +990,7 @@ export type Database = {
           signer: Json
         }
         Update: {
+          clinic_id?: string
           finalized_at?: string
           finalized_by?: string | null
           notes?: string | null
@@ -905,6 +1022,7 @@ export type Database = {
       }
       lab_reports: {
         Row: {
+          clinic_id: string
           appointment_id: string | null
           created_at: string
           created_by: string | null
@@ -930,6 +1048,7 @@ export type Database = {
           updated_by: string | null
         }
         Insert: {
+          clinic_id?: string
           appointment_id?: string | null
           created_at?: string
           created_by?: string | null
@@ -955,6 +1074,7 @@ export type Database = {
           updated_by?: string | null
         }
         Update: {
+          clinic_id?: string
           appointment_id?: string | null
           created_at?: string
           created_by?: string | null
@@ -1033,7 +1153,7 @@ export type Database = {
       }
       lab_settings: {
         Row: {
-          id: boolean
+          clinic_id: string
           signer_college: string | null
           signer_id_number: string | null
           signer_name: string
@@ -1044,7 +1164,7 @@ export type Database = {
           updated_by: string | null
         }
         Insert: {
-          id?: boolean
+          clinic_id?: string
           signer_college?: string | null
           signer_id_number?: string | null
           signer_name: string
@@ -1055,7 +1175,7 @@ export type Database = {
           updated_by?: string | null
         }
         Update: {
-          id?: boolean
+          clinic_id?: string
           signer_college?: string | null
           signer_id_number?: string | null
           signer_name?: string
@@ -1077,6 +1197,7 @@ export type Database = {
       }
       patients: {
         Row: {
+          clinic_id: string
           address: string | null
           birth_date: string | null
           created_at: string
@@ -1098,6 +1219,7 @@ export type Database = {
           whatsapp_user_id: string | null
         }
         Insert: {
+          clinic_id?: string
           address?: string | null
           birth_date?: string | null
           created_at?: string
@@ -1119,6 +1241,7 @@ export type Database = {
           whatsapp_user_id?: string | null
         }
         Update: {
+          clinic_id?: string
           address?: string | null
           birth_date?: string | null
           created_at?: string
@@ -1151,6 +1274,7 @@ export type Database = {
       }
       payments: {
         Row: {
+          clinic_id: string
           amount_bs: number
           amount_usd: number
           appointment_id: string
@@ -1168,6 +1292,7 @@ export type Database = {
           voided_by: string | null
         }
         Insert: {
+          clinic_id?: string
           amount_bs: number
           amount_usd: number
           appointment_id: string
@@ -1185,6 +1310,7 @@ export type Database = {
           voided_by?: string | null
         }
         Update: {
+          clinic_id?: string
           amount_bs?: number
           amount_usd?: number
           appointment_id?: string
@@ -1241,6 +1367,7 @@ export type Database = {
       }
       profiles: {
         Row: {
+          clinic_id: string | null
           avatar_url: string | null
           created_at: string
           email: string | null
@@ -1250,6 +1377,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          clinic_id?: string | null
           avatar_url?: string | null
           created_at?: string
           email?: string | null
@@ -1259,6 +1387,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          clinic_id?: string | null
           avatar_url?: string | null
           created_at?: string
           email?: string | null
@@ -1271,6 +1400,7 @@ export type Database = {
       }
       services: {
         Row: {
+          clinic_id: string
           active: boolean
           area: Database["public"]["Enums"]["service_area"]
           created_at: string
@@ -1280,6 +1410,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          clinic_id?: string
           active?: boolean
           area: Database["public"]["Enums"]["service_area"]
           created_at?: string
@@ -1289,6 +1420,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          clinic_id?: string
           active?: boolean
           area?: Database["public"]["Enums"]["service_area"]
           created_at?: string
@@ -1301,6 +1433,7 @@ export type Database = {
       }
       suppliers: {
         Row: {
+          clinic_id: string
           account_number: string | null
           bank: string | null
           created_at: string
@@ -1312,6 +1445,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          clinic_id?: string
           account_number?: string | null
           bank?: string | null
           created_at?: string
@@ -1323,6 +1457,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          clinic_id?: string
           account_number?: string | null
           bank?: string | null
           created_at?: string
@@ -1337,6 +1472,7 @@ export type Database = {
       }
       whatsapp_doctor_alerts: {
         Row: {
+          clinic_id: string
           appointment_id: string
           conversation_id: string | null
           created_at: string
@@ -1356,6 +1492,7 @@ export type Database = {
           wamid: string | null
         }
         Insert: {
+          clinic_id?: string
           appointment_id: string
           conversation_id?: string | null
           created_at?: string
@@ -1375,6 +1512,7 @@ export type Database = {
           wamid?: string | null
         }
         Update: {
+          clinic_id?: string
           appointment_id?: string
           conversation_id?: string | null
           created_at?: string
@@ -1419,6 +1557,7 @@ export type Database = {
       }
       whatsapp_doctor_phones: {
         Row: {
+          clinic_id: string
           created_at: string
           phone: string
           professional_id: string
@@ -1426,6 +1565,7 @@ export type Database = {
           updated_by: string | null
         }
         Insert: {
+          clinic_id?: string
           created_at?: string
           phone: string
           professional_id: string
@@ -1433,6 +1573,7 @@ export type Database = {
           updated_by?: string | null
         }
         Update: {
+          clinic_id?: string
           created_at?: string
           phone?: string
           professional_id?: string
@@ -1458,6 +1599,7 @@ export type Database = {
       }
       whatsapp_messages: {
         Row: {
+          clinic_id: string
           appointment_id: string
           conversation_id: string | null
           created_at: string
@@ -1481,6 +1623,7 @@ export type Database = {
           wamid: string | null
         }
         Insert: {
+          clinic_id?: string
           appointment_id: string
           conversation_id?: string | null
           created_at?: string
@@ -1504,6 +1647,7 @@ export type Database = {
           wamid?: string | null
         }
         Update: {
+          clinic_id?: string
           appointment_id?: string
           conversation_id?: string | null
           created_at?: string
@@ -1552,13 +1696,13 @@ export type Database = {
       }
       whatsapp_settings: {
         Row: {
+          clinic_id: string
           capture_whatsapp_leads: boolean
           connected: boolean
           connected_at: string | null
           connected_by: string | null
           disconnect_reason: string | null
           disconnected_at: string | null
-          id: boolean
           phone: string | null
           send_confirmations: boolean
           send_doctor_alerts: boolean
@@ -1569,13 +1713,13 @@ export type Database = {
           zernio_account_id: string | null
         }
         Insert: {
+          clinic_id?: string
           capture_whatsapp_leads?: boolean
           connected?: boolean
           connected_at?: string | null
           connected_by?: string | null
           disconnect_reason?: string | null
           disconnected_at?: string | null
-          id?: boolean
           phone?: string | null
           send_confirmations?: boolean
           send_doctor_alerts?: boolean
@@ -1586,13 +1730,13 @@ export type Database = {
           zernio_account_id?: string | null
         }
         Update: {
+          clinic_id?: string
           capture_whatsapp_leads?: boolean
           connected?: boolean
           connected_at?: string | null
           connected_by?: string | null
           disconnect_reason?: string | null
           disconnected_at?: string | null
-          id?: boolean
           phone?: string | null
           send_confirmations?: boolean
           send_doctor_alerts?: boolean
@@ -1614,6 +1758,7 @@ export type Database = {
       }
       whatsapp_templates: {
         Row: {
+          clinic_id: string
           language: string
           meta_template_id: string | null
           name: string
@@ -1622,6 +1767,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          clinic_id?: string
           language: string
           meta_template_id?: string | null
           name: string
@@ -1630,6 +1776,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          clinic_id?: string
           language?: string
           meta_template_id?: string | null
           name?: string
@@ -1698,6 +1845,7 @@ export type Database = {
           message?: string
           phone: string
           utm_source?: string
+          clinic_slug?: string
         }
         Returns: Json
       }
@@ -1717,6 +1865,7 @@ export type Database = {
       }
       lead_receive_message: {
         Args: {
+          clinic: string
           body: string
           conversation?: string
           phone: string
@@ -1748,7 +1897,14 @@ export type Database = {
         Returns: Json
       }
       booking_calendar: { Args: { calendar_slug: string }; Returns: Json }
-      booking_directory: { Args: never; Returns: Json }
+      booking_directory: { Args: { clinic_slug?: string }; Returns: Json }
+      public_clinic: { Args: { clinic_slug?: string }; Returns: Json }
+      platform_overview: { Args: never; Returns: Json }
+      my_context: { Args: never; Returns: Json }
+      is_platform_admin: { Args: never; Returns: boolean }
+      current_clinic_id: { Args: never; Returns: string }
+      clinic_feature_on: { Args: { feature: string }; Returns: boolean }
+      calendar_slug_taken: { Args: { candidate: string }; Returns: boolean }
       calendar_check_ranges: { Args: { ranges: Json }; Returns: undefined }
       calendar_free_slots: {
         Args: {
@@ -1971,6 +2127,7 @@ export type Database = {
       whatsapp_doctor_alert_outbox: {
         Args: { alerts: string[] }
         Returns: {
+          clinic_id: string
           first_name: string
           id: string
           last_name: string
@@ -1986,6 +2143,7 @@ export type Database = {
       whatsapp_outbox: {
         Args: { messages: string[] }
         Returns: {
+          clinic_id: string
           area: Database["public"]["Enums"]["service_area"]
           consent: boolean
           first_name: string
@@ -2005,6 +2163,7 @@ export type Database = {
       }
       whatsapp_queue_online_booking: {
         Args: {
+          calendar: string
           document_number: string
           document_type: string
           local_day: string
@@ -2027,7 +2186,7 @@ export type Database = {
         Returns: string
       }
       whatsapp_reply_target: {
-        Args: { conversation: string; phone: string; quoted?: string }
+        Args: { clinic: string; conversation: string; phone: string; quoted?: string }
         Returns: Json
       }
     }

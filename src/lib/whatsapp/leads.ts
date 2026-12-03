@@ -34,15 +34,20 @@ const friendly = (code: string, message: string) =>
       ? "Pasaron más de 24 horas desde su último mensaje: envíale la plantilla de seguimiento."
       : `WhatsApp no aceptó el mensaje: ${message}`;
 
+/** The lead and the WhatsApp connection of the lead's own clinic. */
 async function context(admin: Admin, leadId: string) {
-  const [{ data: lead }, { data: settings }] = await Promise.all([
-    admin
-      .from("leads")
-      .select("id, first_name, interest, phone_e164, whatsapp_consent, whatsapp_conversation_id, last_inbound_at")
-      .eq("id", leadId)
-      .maybeSingle(),
-    admin.from("whatsapp_settings").select("connected, zernio_account_id, send_lead_messages").maybeSingle(),
-  ]);
+  const { data: lead } = await admin
+    .from("leads")
+    .select("id, clinic_id, first_name, interest, phone_e164, whatsapp_consent, whatsapp_conversation_id, last_inbound_at")
+    .eq("id", leadId)
+    .maybeSingle();
+  const { data: settings } = lead
+    ? await admin
+        .from("whatsapp_settings")
+        .select("connected, zernio_account_id, send_lead_messages")
+        .eq("clinic_id", lead.clinic_id)
+        .maybeSingle()
+    : { data: null };
   const config = zernioConfig();
   const problem = !config
     ? "Zernio no está configurado en el servidor."
@@ -81,6 +86,7 @@ export async function sendLeadTemplate(
   const { data: approved } = await admin
     .from("whatsapp_templates")
     .select("status")
+    .eq("clinic_id", lead.clinic_id)
     .eq("name", template.name)
     .eq("language", TEMPLATE_LANGUAGE)
     .maybeSingle();

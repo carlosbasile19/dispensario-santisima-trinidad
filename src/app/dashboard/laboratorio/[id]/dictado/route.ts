@@ -32,6 +32,7 @@ export async function POST(request: Request, ctx: RouteContext<"/dashboard/labor
   if (!(await getCurrentUser())) return json(401, "Inicia sesión de nuevo para dictar.");
   const profile = await getCurrentProfile();
   if (!isRole(profile?.role) || !can(profile.role).labReports) return json(403, "Solo los médicos y los administradores preparan informes de laboratorio.");
+  if (!profile.clinic?.features.includes("lab_dictation")) return json(403, "El dictado no está activo para esta clínica.");
   const config = dictationConfig();
   if (!config) return json(503, "El dictado no está activado: falta la clave de Claude (ANTHROPIC_API_KEY) en el servidor.");
 

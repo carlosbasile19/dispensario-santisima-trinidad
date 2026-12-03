@@ -29,12 +29,23 @@ async function leadsViewer() {
 }
 
 /**
+ * Whether the member sees this lead (RLS: a lead of their own clinic). The
+ * WhatsApp sends run with the service role, which reaches every clinic's
+ * leads, so each one asks this first.
+ */
+async function seesLead(leadId: string) {
+  const supabase = await createClient();
+  const { data } = await supabase.from("leads").select("id").eq("id", leadId).maybeSingle();
+  return Boolean(data);
+}
+
+/**
  * The welcome goes out on its own when a lead accepts WhatsApp ("When they
  * opt in we text them"), unless something already went out to them today.
  */
 async function welcomeIfNew(leadId: string, sentBy: string) {
   const admin = createAdminClient();
-  if (!admin) return null;
+  if (!admin || !(await seesLead(leadId))) return null;
   const since = new Date(Date.now() - 24 * 60 * 60_000).toISOString();
   const { count } = await admin
     .from("lead_messages")
@@ -175,7 +186,7 @@ export async function sendLeadMessage(_prev: FormState, formData: FormData): Pro
   const viewer = await leadsViewer();
   if (!viewer) return { error: NO_ACCESS };
   const lead = formData.get("lead");
-  if (!isUuid(lead)) return { error: "Lead no válido." };
+  if (!isUuid(lead) || !(await seesLead(lead))) return { error: "Lead no válido." };
   const result = await sendLeadText(lead, String(formData.get("body") ?? ""), viewer.id);
   refresh();
   return result.ok ? { message: result.message } : { error: result.error };
@@ -186,7 +197,7 @@ export async function sendLeadTemplateMessage(_prev: FormState, formData: FormDa
   const viewer = await leadsViewer();
   if (!viewer) return { error: NO_ACCESS };
   const lead = formData.get("lead");
-  if (!isUuid(lead)) return { error: "Lead no válido." };
+  if (!isUuid(lead) || !(await seesLead(lead))) return { error: "Lead no válido." };
   const kind = formData.get("template") === "lead_welcome" ? "lead_welcome" : "lead_follow_up";
   const result = await sendLeadTemplate(lead, kind, viewer.id);
   refresh();

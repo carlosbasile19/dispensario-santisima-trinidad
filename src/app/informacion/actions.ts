@@ -23,6 +23,8 @@ export type InfoRequest = {
   consent: boolean;
   campaign: string;
   utmSource: string;
+  /** The partner clinic whose form this is (its slug); the main clinic's form sends none. */
+  clinic?: string;
   /** A field people never see: bots fill it. */
   website: string;
 };
@@ -66,6 +68,7 @@ export async function requestInformation(request: InfoRequest): Promise<InfoResu
     utm_source: field(request?.utmSource, 40) || undefined,
     consent,
     client: await clientHash(secret),
+    clinic_slug: field(request?.clinic, 40) || undefined,
   });
   if (error) {
     console.error("capture_lead failed", error.code, error.message);
@@ -76,6 +79,8 @@ export async function requestInformation(request: InfoRequest): Promise<InfoResu
     case "created":
     case "updated":
       break;
+    case "closed":
+      return { ok: false, message: "Este formulario no está recibiendo solicitudes en este momento." };
     case "rate_limited":
       return { ok: false, message: "Hubo demasiados intentos seguidos. Espera unos minutos o escríbenos por WhatsApp." };
     case "invalid_phone":

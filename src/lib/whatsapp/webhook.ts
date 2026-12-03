@@ -76,10 +76,17 @@ export async function handleZernioEvent(event: ZernioEvent, admin: Admin, config
   const account = obj(event.account);
   const accountId = str(account.accountId) || str(account.id);
 
-  const { data: settings, error } = await admin.from("whatsapp_settings").select("zernio_account_id, connected").maybeSingle();
+  // The account of the event says which clinic's number it is about. Events
+  // of an account no clinic has connected are ignored.
+  if (!accountId) return null;
+  const { data: settings, error } = await admin
+    .from("whatsapp_settings")
+    .select("clinic_id, zernio_account_id, connected")
+    .eq("zernio_account_id", accountId)
+    .maybeSingle();
   if (error) throw new Error(`whatsapp_settings: ${error.message}`);
-  // The subscription only covers the clinic's profile; still, act only on the connected number.
-  if (!settings?.zernio_account_id || accountId !== settings.zernio_account_id) return null;
+  if (!settings?.zernio_account_id) return null;
+  const clinicId = settings.clinic_id;
 
   switch (name) {
     case "message.delivered":
@@ -115,15 +122,15 @@ export async function handleZernioEvent(event: ZernioEvent, admin: Admin, config
     }
 
     case "message.received":
-      await recordLeadMessage(event, admin);
-      return handleReply(event, admin, config, settings.zernio_account_id);
+      await recordLeadMessage(event, admin, clinicId);
+      return handleReply(event, admin, config, clinicId, settings.zernio_account_id);
 
     case "account.disconnected": {
       const reason = [str(account.disconnectionType), str(account.reason)].filter(Boolean).join(": ");
       const { error: updateError } = await admin
         .from("whatsapp_settings")
         .update({ connected: false, disconnected_at: new Date().toISOString(), disconnect_reason: reason.slice(0, 500) || null })
-        .eq("id", true);
+        .eq("clinic_id", clinicId);
       if (updateError) throw new Error(`whatsapp_settings: ${updateError.message}`);
       console.warn("WhatsApp number disconnected", reason);
       return null;
@@ -136,6 +143,7 @@ export async function handleZernioEvent(event: ZernioEvent, admin: Admin, config
       if (!templateName || !language) return null;
       const { error: upsertError } = await admin.from("whatsapp_templates").upsert(
         {
+          clinic_id: clinicId,
           name: templateName,
           language,
           status: str(template.status).toUpperCase() || "PENDING",
@@ -143,7 +151,7 @@ export async function handleZernioEvent(event: ZernioEvent, admin: Admin, config
           meta_template_id: str(template.templateId) || null,
           updated_at: new Date().toISOString(),
         },
-        { onConflict: "name,language" },
+        { onConflict: "clinic_id,name,language" },
       );
       // A template of the WABA that is not ours fails the name check: ignore it.
       if (upsertError && upsertError.code !== "23514") throw new Error(`whatsapp_templates: ${upsertError.message}`);
@@ -153,7 +161,7 @@ export async function handleZernioEvent(event: ZernioEvent, admin: Admin, config
     case "account.connected":
       // Zernio may report the number connected again (after a reconnect): refresh the templates.
       return async () => {
-        await syncTemplateStatuses(admin, config.apiKey, settings.zernio_account_id!).catch((e) => console.error("WhatsApp template sync failed", e));
+        await syncTemplateStatuses(admin, config.apiKey, clinicId, settings.zernio_account_id!).catch((e) => console.error("WhatsApp template sync failed", e));
       };
 
     default:
@@ -166,7 +174,7 @@ export async function handleZernioEvent(event: ZernioEvent, admin: Admin, config
  * number nobody knows yet, which becomes a lead). The database decides:
  * messages from patients who never were a lead are not stored.
  */
-async function recordLeadMessage(event: ZernioEvent, admin: Admin) {
+async function recordLeadMessage(event: ZernioEvent, admin: Admin, clinicId: string) {
   const message = obj(event.message);
   const metadata = obj(event.metadata);
   if (str(message.platform) && str(message.platform) !== "whatsapp") return;
@@ -182,6 +190,7 @@ async function recordLeadMessage(event: ZernioEvent, admin: Admin) {
   const receivedAt = at && !Number.isNaN(Date.parse(at)) ? new Date(at).toISOString() : undefined;
 
   const { error } = await admin.rpc("lead_receive_message", {
+    clinic: clinicId,
     phone,
     body,
     wamid: str(message.platformMessageId) || str(message.id) || undefined,
@@ -193,7 +202,7 @@ async function recordLeadMessage(event: ZernioEvent, admin: Admin) {
 }
 
 /** A patient's tap on Confirmar asistencia / Reprogramar / Cancelar cita. */
-async function handleReply(event: ZernioEvent, admin: Admin, config: ZernioConfig, accountId: string) {
+async function handleReply(event: ZernioEvent, admin: Admin, config: ZernioConfig, clinicId: string, accountId: string) {
   const message = obj(event.message);
   const metadata = obj(event.metadata);
   if (str(message.platform) && str(message.platform) !== "whatsapp") return null;
@@ -211,6 +220,7 @@ async function handleReply(event: ZernioEvent, admin: Admin, config: ZernioConfi
   const phone = str(sender.phoneNumber) || (/^\d{8,15}$/.test(str(sender.id)) ? `+${str(sender.id)}` : "");
 
   const { data: target, error } = await admin.rpc("whatsapp_reply_target", {
+    clinic: clinicId,
     conversation,
     phone,
     quoted: quotedId(metadata) ?? undefined,

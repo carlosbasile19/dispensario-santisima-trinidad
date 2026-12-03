@@ -6,6 +6,7 @@ import { Card, CardHeader, EmptyState, NoAccess, PageHeader, Skeleton } from "@/
 import { AREA_LABEL, SERVICE_AREAS, type ServiceArea } from "@/lib/crm/clinic";
 import { getServices } from "@/lib/crm/data";
 import { getViewer } from "@/lib/crm/viewer";
+import { createClient } from "@/lib/supabase/server";
 import { ADDRESS_SHORT, HOURS, LEGAL_NAME, PHONE_DISPLAY, RIF } from "@/lib/site-config";
 
 export const metadata: Metadata = { title: "Gestión" };
@@ -44,24 +45,51 @@ export default async function ManagementPage() {
         </Card>
 
         <Card>
-          <CardHeader title="Datos del centro" />
-          <dl className="grid gap-4 px-5 py-4 text-sm">
-            {[
-              ["Razón social", LEGAL_NAME],
-              ["RIF", RIF],
-              ["Dirección", ADDRESS_SHORT],
-              ["Teléfono", PHONE_DISPLAY],
-              ["Horario", HOURS],
-            ].map(([label, value]) => (
-              <div key={label}>
-                <dt className="text-[12px] tracking-[0.04em] text-stone uppercase">{label}</dt>
-                <dd className="mt-1">{value}</dd>
-              </div>
-            ))}
-          </dl>
+          <CardHeader title="Datos del centro" hint={viewer.clinic.isPrimary ? undefined : "Los edita quien administra la plataforma"} />
+          <Suspense fallback={<ClinicDetails details={null} />}>
+            <ClinicDetailsOf clinicId={viewer.clinic.id} main={viewer.clinic.isPrimary} />
+          </Suspense>
         </Card>
       </div>
     </div>
+  );
+}
+
+const MAIN_DETAILS: [string, string][] = [
+  ["Razón social", LEGAL_NAME],
+  ["RIF", RIF],
+  ["Dirección", ADDRESS_SHORT],
+  ["Teléfono", PHONE_DISPLAY],
+  ["Horario", HOURS],
+];
+
+function ClinicDetails({ details }: { details: [string, string][] | null }) {
+  return (
+    <dl aria-busy={details ? undefined : true} className="grid gap-4 px-5 py-4 text-sm">
+      {(details ?? MAIN_DETAILS.slice(0, 4).map(([label]) => [label, ""] as [string, string])).map(([label, value]) => (
+        <div key={label}>
+          <dt className="text-[12px] tracking-[0.04em] text-stone uppercase">{label}</dt>
+          <dd className="mt-1">{details ? value : <Skeleton className="w-40" />}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** The main clinic's details come from the site config; a partner clinic's, from the platform. */
+async function ClinicDetailsOf({ clinicId, main }: { clinicId: string; main: boolean }) {
+  if (main) return <ClinicDetails details={MAIN_DETAILS} />;
+  const supabase = await createClient();
+  const { data } = await supabase.from("clinics").select("name, legal_name, rif, address, phone").eq("id", clinicId).maybeSingle();
+  return (
+    <ClinicDetails
+      details={[
+        ["Razón social", data?.legal_name ?? data?.name ?? "Sin indicar"],
+        ["RIF", data?.rif ?? "Sin indicar"],
+        ["Dirección", data?.address ?? "Sin indicar"],
+        ["Teléfono", data?.phone ?? "Sin indicar"],
+      ]}
+    />
   );
 }
 

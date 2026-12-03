@@ -88,7 +88,12 @@ async function visitServices(appointmentId: string | null) {
 }
 
 async function Builder({ report }: { report: LabReport }) {
-  const [settings, visit, autoSend] = await Promise.all([getLabSettings(), visitServices(report.appointmentId), automaticSend(report)]);
+  const [viewer, settings, visit, autoSend] = await Promise.all([
+    getViewer(),
+    getLabSettings(),
+    visitServices(report.appointmentId),
+    automaticSend(report),
+  ]);
   return (
     <ReportEditor
       id={report.id}
@@ -103,7 +108,7 @@ async function Builder({ report }: { report: LabReport }) {
       reopenReason={report.reopenReason}
       canDiscard={!report.reopenedAt}
       autoSend={autoSend}
-      dictation={dictationReady()}
+      dictation={dictationReady() && viewer.has("lab_dictation")}
     />
   );
 }

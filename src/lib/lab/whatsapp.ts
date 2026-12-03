@@ -33,6 +33,21 @@ export type WhatsAppReadiness =
   | { ready: true; phone: string; keyLabel: string }
   | { ready: false; reason: string; fixable?: "patient" | "settings" };
 
+/**
+ * The WhatsApp connection and switches of the report's own clinic. Read with
+ * the service role, which sees every clinic's row: always through here.
+ */
+async function clinicWhatsApp(admin: Admin, reportId: string) {
+  const { data: report } = await admin.from("lab_reports").select("clinic_id").eq("id", reportId).maybeSingle();
+  if (!report) return { clinicId: null, settings: null };
+  const { data: settings } = await admin
+    .from("whatsapp_settings")
+    .select("connected, zernio_account_id, send_lab_results")
+    .eq("clinic_id", report.clinic_id)
+    .maybeSingle();
+  return { clinicId: report.clinic_id, settings };
+}
+
 /** The record the PDF's key and the phone come from: today's, else the copy made at validation. */
 const keyOf = (report: LabReport) => pdfKey(report.livePatient ?? report.patient);
 
@@ -49,10 +64,16 @@ export async function whatsAppReadiness(
 ): Promise<WhatsAppReadiness> {
   if (report.status !== "final" && !beforeValidation) return { ready: false, reason: "Valida el informe antes de enviarlo." };
   if (!zernioConfig() || !admin) return { ready: false, reason: "WhatsApp no está configurado en el servidor.", fixable: "settings" };
-  const [{ data: settings }, { data: template }] = await Promise.all([
-    admin.from("whatsapp_settings").select("connected, zernio_account_id").maybeSingle(),
-    admin.from("whatsapp_templates").select("status").eq("name", TEMPLATES.lab_results.name).eq("language", TEMPLATE_LANGUAGE).maybeSingle(),
-  ]);
+  const { clinicId, settings } = await clinicWhatsApp(admin, report.id);
+  const { data: template } = clinicId
+    ? await admin
+        .from("whatsapp_templates")
+        .select("status")
+        .eq("clinic_id", clinicId)
+        .eq("name", TEMPLATES.lab_results.name)
+        .eq("language", TEMPLATE_LANGUAGE)
+        .maybeSingle()
+    : { data: null };
   if (!settings?.connected || !settings.zernio_account_id) return { ready: false, reason: "El número de WhatsApp del centro no está conectado.", fixable: "settings" };
   if (template?.status !== "APPROVED") {
     return { ready: false, reason: "Meta aún no aprueba la plantilla «Resultados de laboratorio» (Administración › WhatsApp).", fixable: "settings" };
@@ -79,7 +100,7 @@ export async function whatsAppReadiness(
 export async function automaticSend(report: LabReport): Promise<AutoSend> {
   const admin = createAdminClient();
   if (!admin) return { will: false, reason: "WhatsApp no está configurado en el servidor." };
-  const { data: settings } = await admin.from("whatsapp_settings").select("send_lab_results").maybeSingle();
+  const { settings } = await clinicWhatsApp(admin, report.id);
   if (settings && !settings.send_lab_results) {
     return { will: false, reason: "El envío automático de resultados está pausado (Administración › WhatsApp)." };
   }
@@ -94,7 +115,7 @@ export async function automaticSend(report: LabReport): Promise<AutoSend> {
 export async function reportPdf(report: LabReport, { password }: { password?: string } = {}) {
   const [{ renderLabReportPdf }, signature] = await Promise.all([
     import("./pdf/render"),
-    report.status === "final" ? signatureFor(report.signer, createAdminClient()) : null,
+    report.status === "final" ? signatureFor(report, createAdminClient()) : null,
   ]);
   return renderLabReportPdf(
     {
@@ -124,7 +145,7 @@ async function deliver(
 ): Promise<SendResult> {
   const config = zernioConfig();
   const key = keyOf(report);
-  const { data: settings } = await admin.from("whatsapp_settings").select("zernio_account_id").maybeSingle();
+  const { settings } = await clinicWhatsApp(admin, report.id);
   if (!config || !settings?.zernio_account_id || !report.signer || !key) return { ok: false, error: "WhatsApp no está configurado en el servidor." };
 
   const { data: delivery, error: logError } = await admin
@@ -197,10 +218,10 @@ export async function sendOnValidation(reportId: string): Promise<SendResult | n
   try {
     const admin = createAdminClient();
     if (!admin) return null;
-    const { data: settings } = await admin.from("whatsapp_settings").select("send_lab_results").maybeSingle();
-    if (!settings?.send_lab_results) return null;
     const report = await getLabReport(reportId);
     if (!report || report.status !== "final") return null;
+    const { settings } = await clinicWhatsApp(admin, report.id);
+    if (!settings?.send_lab_results) return null;
     const { data: earlier } = await admin
       .from("lab_report_deliveries")
       .select("id")

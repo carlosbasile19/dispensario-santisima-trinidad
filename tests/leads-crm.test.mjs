@@ -4,7 +4,7 @@ import { after, before, test } from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { unaccent } from "@electric-sql/pglite/contrib/unaccent";
 
-// The leads migration on an isolated Postgres with every migration before it
+// Leads on an isolated Postgres with every migration
 // (minus the two that need Supabase's storage and pg_cron). No production
 // connection or real records are used.
 const db = new PGlite({ extensions: { unaccent } });
@@ -22,6 +22,20 @@ async function fails(sql, params, pattern) {
 }
 
 const one = async (sql, params) => (await db.query(sql, params)).rows[0];
+
+/**
+ * Seeds rows the way a member of the clinic would leave them: with the
+ * administrator's session, so clinic_id defaults to their clinic. (The
+ * service role has no clinic of its own and must name one.)
+ */
+async function seed(sql) {
+  await db.query("select set_config('request.jwt.claims', $1, false)", [JSON.stringify({ sub: ADMIN })]);
+  try {
+    await db.exec(sql);
+  } finally {
+    await db.query("select set_config('request.jwt.claims', '', false)");
+  }
+}
 
 /** Runs `fn` as a signed-in member inside a transaction that is rolled back. */
 async function as(user, fn) {
@@ -61,11 +75,14 @@ before(async () => {
   }
   await db.exec(`
     insert into auth.users (id, email) values ('${ADMIN}', 'a@test'), ('${STAFF}', 's@test'), ('${DOCTOR}', 'd@test');
+    update public.profiles set clinic_id = (select id from public.clinics where is_primary);
     update public.profiles set role = 'admin' where id = '${ADMIN}';
     update public.profiles set role = 'staff' where id = '${STAFF}';
     update public.profiles set role = 'doctor' where id = '${DOCTOR}';
-    insert into public.ad_campaigns (id, name, channel, code, starts_on) values ('${id(50)}', 'Ecografía noviembre', 'instagram', 'eco-nov', '2026-11-01');
     update public.whatsapp_settings set connected = true, zernio_account_id = 'acc';
+  `);
+  await seed(`
+    insert into public.ad_campaigns (id, name, channel, code, starts_on) values ('${id(50)}', 'Ecografía noviembre', 'instagram', 'eco-nov', '2026-11-01');
   `);
   const profiles = await one("select count(*)::int as n from public.profiles where role is not null");
   assert.equal(profiles.n, 3, "the auth trigger creates the profiles");
@@ -135,23 +152,23 @@ test("RLS: the front desk works leads, a doctor sees none, only admins see spend
 
 test("WhatsApp: messages from a lead are kept, strangers only with capture on, BAJA opts out", async () => {
   const ana = await one("select id from public.leads where phone_e164 = '+584141234567'");
-  const got = await one("select public.lead_receive_message('584141234567', 'Hola, ¿qué precio tiene?', 'wamid.1', 'conv-1', 'Ana P') as r");
+  const got = await one("select public.lead_receive_message((select id from public.clinics where is_primary), '584141234567', 'Hola, ¿qué precio tiene?', 'wamid.1', 'conv-1', 'Ana P') as r");
   assert.equal(got.r.lead, ana.id);
-  const dup = await one("select public.lead_receive_message('584141234567', 'Hola, ¿qué precio tiene?', 'wamid.1', 'conv-1') as r");
+  const dup = await one("select public.lead_receive_message((select id from public.clinics where is_primary), '584141234567', 'Hola, ¿qué precio tiene?', 'wamid.1', 'conv-1') as r");
   assert.equal(dup.r.duplicate, true);
   const lead = await one("select whatsapp_conversation_id, last_inbound_at from public.leads where id = $1", [ana.id]);
   assert.equal(lead.whatsapp_conversation_id, "conv-1");
   assert.ok(lead.last_inbound_at);
   assert.equal((await one("select count(*)::int as n from public.lead_messages where lead_id = $1", [ana.id])).n, 1);
 
-  assert.equal((await one("select public.lead_receive_message('+584120001111', 'hola', 'wamid.2', 'conv-2', 'Desconocido') as r")).r, null);
+  assert.equal((await one("select public.lead_receive_message((select id from public.clinics where is_primary), '+584120001111', 'hola', 'wamid.2', 'conv-2', 'Desconocido') as r")).r, null);
   await db.exec("update public.whatsapp_settings set capture_whatsapp_leads = true");
-  const captured = await one("select public.lead_receive_message('+584120001111', 'hola', 'wamid.3', 'conv-2', 'Carlos  Ruiz') as r");
+  const captured = await one("select public.lead_receive_message((select id from public.clinics where is_primary), '+584120001111', 'hola', 'wamid.3', 'conv-2', 'Carlos  Ruiz') as r");
   assert.equal(captured.r.created, true);
   const stranger = await one("select first_name, source, whatsapp_consent from public.leads where id = $1", [captured.r.lead]);
   assert.deepEqual(stranger, { first_name: "Carlos Ruiz", source: "whatsapp", whatsapp_consent: true });
 
-  await one("select public.lead_receive_message('+584120001111', ' baja ', 'wamid.4', 'conv-2')");
+  await one("select public.lead_receive_message((select id from public.clinics where is_primary), '+584120001111', ' baja ', 'wamid.4', 'conv-2')");
   assert.equal((await one("select whatsapp_consent from public.leads where id = $1", [captured.r.lead])).whatsapp_consent, false);
   await db.exec("update public.whatsapp_settings set capture_whatsapp_leads = false");
 });
@@ -194,7 +211,7 @@ test("a patient registered with the lead's mobile converts the lead; convert_lea
 });
 
 test("campaign_report: spend, leads, patients and what they paid after converting", async () => {
-  await db.exec(`
+  await seed(`
     insert into public.services (id, area, name, price_usd) values ('${id(60)}', 'medicina', 'Consulta test', 30);
     insert into public.leads (id, first_name, phone, source, campaign_id, created_at)
       values ('${id(70)}', 'Eva', '0416-1010101', 'instagram', '${id(50)}', '2026-11-05T15:00:00Z'),
@@ -204,7 +221,7 @@ test("campaign_report: spend, leads, patients and what they paid after convertin
     insert into public.exchange_rates (rate_date, bs_per_usd) values ('2026-11-08', 200), ('2026-11-20', 200);
   `);
   // Eva becomes a patient on the 10th and pays $30 on the 20th; a payment before converting does not count.
-  await db.exec(`
+  await seed(`
     insert into public.patients (id, first_name, last_name, phone) values ('${id(80)}', 'Eva', 'Ríos', '0416-1010101');
     update public.leads set converted_at = '2026-11-10T15:00:00Z' where id = '${id(70)}';
     insert into public.appointments (id, patient_id, starts_at, duration_minutes) values ('${id(90)}', '${id(80)}', '2026-11-20T14:00:00Z', 30), ('${id(91)}', '${id(80)}', '2026-11-08T14:00:00Z', 30);

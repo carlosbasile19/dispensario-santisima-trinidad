@@ -3,6 +3,7 @@
 // from here, so a change to a role is made in one place.
 
 import type { IconName } from "@/components/crm/icons";
+import type { Feature } from "./features";
 
 export const ROLES = ["doctor", "director", "staff", "admin"] as const;
 export type Role = (typeof ROLES)[number];
@@ -140,36 +141,39 @@ export const ROLE_ICON: Record<Role, IconName> = {
 export const roleOptions = () =>
   ROLES.map((role) => ({ value: role, label: ROLE_INFO[role].label, description: ROLE_INFO[role].description, icon: ROLE_ICON[role] }));
 
-export type NavIcon = "home" | "calendar" | "slots" | "patients" | "flask" | "ledger" | "building" | "chat" | "team" | "key" | "funnel" | "megaphone";
+export type NavIcon = "home" | "calendar" | "slots" | "patients" | "flask" | "ledger" | "building" | "chat" | "team" | "key" | "funnel" | "megaphone" | "globe";
 export type NavItem = { href: string; label: string; icon: NavIcon };
 export type NavGroup = { title: string; items: NavItem[] };
 
-/** Sidebar for a role. Sections a role cannot open are not listed at all. */
-export function navFor(role: Role): NavGroup[] {
+/**
+ * Sidebar for a role in a clinic. Sections the role cannot open, or that
+ * belong to a feature the clinic has switched off, are not listed at all.
+ */
+export function navFor(role: Role, features: readonly Feature[], platformAdmin = false): NavGroup[] {
   const p = can(role);
-  const groups: NavGroup[] = [
-    {
-      title: "Clínica",
-      items: [
-        { href: "/dashboard", label: "Inicio", icon: "home" },
-        { href: "/dashboard/agenda", label: "Agenda", icon: "calendar" },
-        { href: "/dashboard/calendarios", label: p.schedule === "own" ? "Mi calendario" : "Calendarios", icon: "slots" },
-        { href: "/dashboard/pacientes", label: "Pacientes", icon: "patients" },
-        { href: "/dashboard/laboratorio", label: "Laboratorio", icon: "flask" },
-      ],
-    },
+  const on = (feature: Feature) => features.includes(feature);
+  const clinic: NavItem[] = [
+    { href: "/dashboard", label: "Inicio", icon: "home" },
+    { href: "/dashboard/agenda", label: "Agenda", icon: "calendar" },
   ];
+  if (on("booking")) clinic.push({ href: "/dashboard/calendarios", label: p.schedule === "own" ? "Mi calendario" : "Calendarios", icon: "slots" });
+  clinic.push({ href: "/dashboard/pacientes", label: "Pacientes", icon: "patients" });
+  if (on("lab")) clinic.push({ href: "/dashboard/laboratorio", label: "Laboratorio", icon: "flask" });
+  const groups: NavGroup[] = [{ title: "Clínica", items: clinic }];
+
   const growth: NavItem[] = [];
-  if (p.leads) growth.push({ href: "/dashboard/leads", label: "Leads", icon: "funnel" });
-  if (p.campaigns) growth.push({ href: "/dashboard/campanas", label: "Campañas", icon: "megaphone" });
+  if (p.leads && on("leads")) growth.push({ href: "/dashboard/leads", label: "Leads", icon: "funnel" });
+  if (p.campaigns && on("campaigns")) growth.push({ href: "/dashboard/campanas", label: "Campañas", icon: "megaphone" });
   if (growth.length) groups.push({ title: "Crecimiento", items: growth });
   const adminItems: NavItem[] = [];
   if (p.accounting) adminItems.push({ href: "/dashboard/contabilidad", label: "Contabilidad", icon: "ledger" });
   if (p.management) adminItems.push({ href: "/dashboard/gestion", label: "Gestión", icon: "building" });
-  if (p.management) adminItems.push({ href: "/dashboard/whatsapp", label: "WhatsApp", icon: "chat" });
+  if (p.management && on("whatsapp")) adminItems.push({ href: "/dashboard/whatsapp", label: "WhatsApp", icon: "chat" });
   if (p.members) adminItems.push({ href: "/dashboard/miembros", label: "Miembros", icon: "team" });
   if (adminItems.length) groups.push({ title: "Administración", items: adminItems });
-  groups.push({ title: "Cuenta", items: [{ href: "/dashboard/cuenta", label: "Mi cuenta", icon: "key" }] });
+  const account: NavItem[] = [{ href: "/dashboard/cuenta", label: "Mi cuenta", icon: "key" }];
+  if (platformAdmin) account.push({ href: "/plataforma", label: "Plataforma", icon: "globe" });
+  groups.push({ title: "Cuenta", items: account });
   return groups;
 }
 

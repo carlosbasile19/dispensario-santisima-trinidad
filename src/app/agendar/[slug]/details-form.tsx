@@ -11,7 +11,7 @@ import {
   type DocumentType,
 } from "@/lib/booking/document";
 import { formatPhoneInput } from "@/lib/booking/phone";
-import { WHATSAPP_URL } from "@/lib/site-config";
+import { useClinicContact } from "@/components/clinic-contact";
 
 export type DetailsValues = {
   documentType: DocumentType;
@@ -79,6 +79,7 @@ export function DetailsForm({
   /** The chosen slot, shown above the form on small screens. */
   summary: ReactNode;
 }) {
+  const clinic = useClinicContact();
   const id = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const firstName = useRef<HTMLInputElement>(null);
@@ -181,11 +182,17 @@ export function DetailsForm({
           />
         </div>
         <p id={`${id}-document-hint`} className="mt-1.5 text-[13px] leading-relaxed text-muted">
-          La de quien va a la consulta: si la cita es para tu hijo, escribe su cédula. ¿No tiene cédula?{" "}
-          <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="font-medium text-teal hover:text-navy">
-            Agéndala por WhatsApp
-          </a>
-          .
+          La de quien va a la consulta: si la cita es para tu hijo, escribe su cédula.
+          {clinic.whatsappUrl && (
+            <>
+              {" "}
+              ¿No tiene cédula?{" "}
+              <a href={clinic.whatsappUrl} target="_blank" rel="noopener noreferrer" className="font-medium text-teal hover:text-navy">
+                Agéndala por WhatsApp
+              </a>
+              .
+            </>
+          )}
         </p>
       </div>
 
@@ -291,9 +298,10 @@ export function DetailsForm({
         <span className="text-[14px] leading-relaxed text-navy">
           Acepto el uso de estos datos y recibir mensajes por WhatsApp
           <span id={`${id}-consent`} className="mt-0.5 block text-[13px] text-muted">
-            El Centro Médico Integral Santísima Trinidad los guarda para atender la cita y para escribirte por WhatsApp,{" "}
-            {need === "details" ? "al celular que escribiste" : "al celular de la ficha"}: la confirmación, un recordatorio y los
-            resultados de laboratorio. Puedes pedirnos que dejemos de escribirte cuando quieras.
+            {clinic.isPrimary ? "El Centro Médico Integral Santísima Trinidad" : clinic.legalName} los guarda para atender la cita y
+            para escribirte por WhatsApp, {need === "details" ? "al celular que escribiste" : "al celular de la ficha"}: la confirmación,
+            un recordatorio{clinic.isPrimary ? " y los resultados de laboratorio" : " y lo relacionado con tu cita"}. Puedes pedirnos que
+            dejemos de escribirte cuando quieras.
           </span>
         </span>
       </label>

@@ -28,17 +28,31 @@ function errorOf(error: unknown) {
   return { code: "error", message: (error instanceof Error ? error.message : String(error)).slice(0, 500) };
 }
 
-/** The connection, its switches and the templates Meta has approved ("name:language"). */
+/**
+ * Each clinic's connection, its switches and the templates Meta has approved
+ * for its number ("name:language"). A batch may hold messages of several
+ * clinics (the reminder job, the daily job): each goes out through its own.
+ */
 async function sendingContext(admin: Admin) {
   const [{ data: settings }, { data: templates }] = await Promise.all([
     admin
       .from("whatsapp_settings")
-      .select("connected, zernio_account_id, send_confirmations, send_reminders, send_doctor_alerts")
-      .maybeSingle(),
-    admin.from("whatsapp_templates").select("name, language, status"),
+      .select("clinic_id, connected, zernio_account_id, send_confirmations, send_reminders, send_doctor_alerts"),
+    admin.from("whatsapp_templates").select("clinic_id, name, language, status").eq("status", "APPROVED"),
   ]);
-  const approved = new Set((templates ?? []).filter((t) => t.status === "APPROVED").map((t) => `${t.name}:${t.language}`));
-  return { config: zernioConfig(), settings, approved };
+  const approved = new Map<string, Set<string>>();
+  for (const t of templates ?? []) {
+    if (!approved.has(t.clinic_id)) approved.set(t.clinic_id, new Set());
+    approved.get(t.clinic_id)!.add(`${t.name}:${t.language}`);
+  }
+  const none = new Set<string>();
+  return {
+    config: zernioConfig(),
+    of: (clinicId: string) => ({
+      settings: (settings ?? []).find((row) => row.clinic_id === clinicId) ?? null,
+      approved: approved.get(clinicId) ?? none,
+    }),
+  };
 }
 
 /** Sends the queued messages with these ids. Rows that are not pending are left alone. */
@@ -47,7 +61,7 @@ export async function deliverMessages(ids: string[], admin: Admin | null = creat
   const unique = [...new Set(ids.filter(Boolean))];
   if (!unique.length || !admin) return report;
 
-  const [{ config, settings, approved }, { data: outbox, error }] = await Promise.all([
+  const [{ config, of }, { data: outbox, error }] = await Promise.all([
     sendingContext(admin),
     admin.rpc("whatsapp_outbox", { messages: unique }),
   ]);
@@ -66,6 +80,7 @@ export async function deliverMessages(ids: string[], admin: Admin | null = creat
       .select("id");
     if (!claimed?.length) return;
 
+    const { settings, approved } = of(row.clinic_id);
     const kind = row.kind as MessageKind;
     const template = TEMPLATES[kind];
     const startsAt = Date.parse(row.starts_at);
@@ -180,6 +195,8 @@ export async function sendBookingConfirmation(
  * WhatsApp" and sends the confirmation of the visit just booked.
  */
 export async function afterOnlineBooking(booking: {
+  /** The calendar the visit was booked on: it says which clinic's patient this is. */
+  calendarId: string;
   documentType: string;
   documentNumber: string;
   day: string;
@@ -189,6 +206,7 @@ export async function afterOnlineBooking(booking: {
   const admin = createAdminClient();
   if (!admin) return;
   const { data: id, error } = await admin.rpc("whatsapp_queue_online_booking", {
+    calendar: booking.calendarId,
     document_type: booking.documentType,
     document_number: booking.documentNumber,
     local_day: booking.day,
@@ -227,7 +245,7 @@ export async function deliverDoctorAlerts(admin: Admin | null = createAdminClien
   }
   if (!pending?.length) return report;
 
-  const [{ config, settings, approved }, { data: outbox, error }] = await Promise.all([
+  const [{ config, of }, { data: outbox, error }] = await Promise.all([
     sendingContext(admin),
     admin.rpc("whatsapp_doctor_alert_outbox", { alerts: pending.map((row) => row.id) }),
   ]);
@@ -247,6 +265,7 @@ export async function deliverDoctorAlerts(admin: Admin | null = createAdminClien
       .select("id");
     if (!claimed?.length) return;
 
+    const { settings, approved } = of(row.clinic_id);
     const skip = !config
       ? "Zernio no está configurado en el servidor."
       : !settings?.connected || !settings.zernio_account_id
@@ -312,11 +331,11 @@ export async function deliverDoctorAlerts(admin: Admin | null = createAdminClien
   return report;
 }
 
-/** Brings Meta's review status of the clinic's templates into whatsapp_templates. */
-export async function syncTemplateStatuses(admin: Admin, apiKey: string, accountId: string) {
+/** Brings Meta's review status of a clinic's templates into whatsapp_templates. */
+export async function syncTemplateStatuses(admin: Admin, apiKey: string, clinicId: string, accountId: string) {
   const remote = await listTemplates(apiKey, accountId);
   const ours = new Set(TEMPLATE_KINDS.map((kind) => TEMPLATES[kind].name));
-  await saveTemplateStatuses(admin, remote.filter((t) => ours.has(t.name) && t.language));
+  await saveTemplateStatuses(admin, clinicId, remote.filter((t) => ours.has(t.name) && t.language));
   return remote;
 }
 
@@ -357,13 +376,20 @@ export async function runDailyWhatsAppJob() {
   const config = zernioConfig();
   if (!admin || !config) return { ok: false as const, reason: "not_configured" };
 
-  const { data: settings } = await admin.from("whatsapp_settings").select("connected, zernio_account_id").maybeSingle();
-  if (!settings?.connected || !settings.zernio_account_id) return { ok: true as const, reason: "not_connected" };
+  // Every clinic with a number connected; each has its own templates at Meta.
+  const { data: connections } = await admin
+    .from("whatsapp_settings")
+    .select("clinic_id, zernio_account_id")
+    .eq("connected", true)
+    .not("zernio_account_id", "is", null);
+  if (!connections?.length) return { ok: true as const, reason: "not_connected" };
 
-  try {
-    await syncTemplateStatuses(admin, config.apiKey, settings.zernio_account_id);
-  } catch (error) {
-    console.error("WhatsApp template sync failed", errorOf(error));
+  for (const connection of connections) {
+    try {
+      await syncTemplateStatuses(admin, config.apiKey, connection.clinic_id, connection.zernio_account_id!);
+    } catch (error) {
+      console.error("WhatsApp template sync failed", connection.clinic_id, errorOf(error));
+    }
   }
 
   // A send cut off mid-way (the function was stopped) is not retried blindly: it may have gone out.

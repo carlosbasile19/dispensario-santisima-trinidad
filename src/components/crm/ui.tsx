@@ -209,6 +209,25 @@ export function NoAccess({ role, section }: { role: Role; section: string }) {
   );
 }
 
+/** Full-page state for a section the clinic does not have switched on. */
+export function FeatureOff({ section }: { section: string }) {
+  return (
+    <div className="mx-auto flex max-w-md flex-col items-center py-24 text-center">
+      <span className="grid size-12 place-items-center rounded-full bg-sand text-stone">
+        <Icon name="pause" className="size-5" />
+      </span>
+      <h1 className="mt-5 font-serif text-3xl">{section} no está activo</h1>
+      <p className="mt-3 text-[15px] text-muted">
+        Esta función no forma parte de lo que usa tu clínica en la plataforma. Si la necesitas, pídesela a quien
+        administra la plataforma.
+      </p>
+      <Link href="/dashboard" className="mt-6 text-sm font-medium text-teal hover:text-navy">
+        Volver al inicio
+      </Link>
+    </div>
+  );
+}
+
 export const th = "px-5 py-3 text-left text-[12px] font-medium tracking-[0.04em] text-stone uppercase whitespace-nowrap";
 export const td = "px-5 py-3.5 align-middle text-sm";
 

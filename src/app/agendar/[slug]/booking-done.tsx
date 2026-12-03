@@ -7,7 +7,7 @@ import { googleCalendarUrl, icsFile } from "@/lib/booking/calendar-export";
 import type { BookedVisit } from "@/lib/booking/types";
 import { formatDay } from "@/lib/crm/clinic";
 import { addMinutes, formatClock, slotLabel } from "@/lib/crm/schedule";
-import { ADDRESS_SHORT, MAPS_URL, PHONE_DISPLAY, PHONE_TEL, WHATSAPP_URL } from "@/lib/site-config";
+import { useClinicContact } from "@/components/clinic-contact";
 
 const secondary =
   "inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-outline bg-white px-4 text-[14px] font-medium text-navy transition-colors hover:border-navy";
@@ -28,16 +28,17 @@ function Row({ icon, label, children }: { icon: IconName; label: string; childre
 
 /** The booked visit, with "add to my calendar", directions and what to bring. */
 export function BookingDone({ visit, onBookAnother }: { visit: BookedVisit; onBookAnother: () => void }) {
+  const clinic = useClinicContact();
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
   }, []);
 
   const downloadIcs = () => {
-    const url = URL.createObjectURL(new Blob([icsFile(visit)], { type: "text/calendar;charset=utf-8" }));
+    const url = URL.createObjectURL(new Blob([icsFile(visit, clinic)], { type: "text/calendar;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;
-    link.download = "cita-santisima-trinidad.ics";
+    link.download = "cita.ics";
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
@@ -78,21 +79,23 @@ export function BookingDone({ visit, onBookAnother }: { visit: BookedVisit; onBo
           </span>
         </Row>
         <Row icon="map-pin" label="Dónde">
-          {ADDRESS_SHORT}
-          <a
-            href={MAPS_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-0.5 flex items-center gap-1 text-[14px] font-medium text-teal hover:text-navy"
-          >
-            Cómo llegar
-            <Icon name="external" className="size-3.5" />
-          </a>
+          {clinic.address ?? clinic.name}
+          {clinic.mapsUrl && (
+            <a
+              href={clinic.mapsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-0.5 flex items-center gap-1 text-[14px] font-medium text-teal hover:text-navy"
+            >
+              Cómo llegar
+              <Icon name="external" className="size-3.5" />
+            </a>
+          )}
         </Row>
       </dl>
 
       <div className="grid gap-2 sm:grid-cols-2">
-        <a href={googleCalendarUrl(visit)} target="_blank" rel="noopener noreferrer" className={secondary}>
+        <a href={googleCalendarUrl(visit, clinic)} target="_blank" rel="noopener noreferrer" className={secondary}>
           <Icon name="calendar-check" className="size-[18px] text-teal" />
           Añadir a Google Calendar
         </a>
@@ -113,13 +116,21 @@ export function BookingDone({ visit, onBookAnother }: { visit: BookedVisit; onBo
             <Icon name="chat" className="mt-0.5 size-4 shrink-0 text-teal" />
             <span>
               Para cambiarla o cancelarla,{" "}
-              <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="font-medium text-navy underline-offset-2 hover:underline">
-                escríbenos por WhatsApp
-              </a>{" "}
-              o llama al{" "}
-              <a href={PHONE_TEL} className="font-medium whitespace-nowrap text-navy underline-offset-2 hover:underline">
-                {PHONE_DISPLAY}
-              </a>
+              {clinic.whatsappUrl ? (
+                <a href={clinic.whatsappUrl} target="_blank" rel="noopener noreferrer" className="font-medium text-navy underline-offset-2 hover:underline">
+                  escríbenos por WhatsApp
+                </a>
+              ) : (
+                "avísanos con tiempo"
+              )}
+              {clinic.phone && clinic.phoneTel && (
+                <>
+                  {clinic.whatsappUrl ? " o llama al " : ": llama al "}
+                  <a href={clinic.phoneTel} className="font-medium whitespace-nowrap text-navy underline-offset-2 hover:underline">
+                    {clinic.phone}
+                  </a>
+                </>
+              )}
               .
             </span>
           </li>

@@ -25,14 +25,25 @@ export function imageFormat(bytes: Uint8Array): SignatureImage["format"] | null 
 const normalize = (name: string) => name.trim().replace(/\s+/g, " ").toLowerCase();
 
 /**
- * The signature to draw on a validated report: the image in lab_settings,
+ * The signature to draw on a validated report: the image in its clinic's lab_settings,
  * when the report is signed by the bioanalyst configured there (a report
  * validated by someone who no longer signs gets no image). Null when there
  * is none or it cannot be read: the PDF then keeps an empty line.
  */
-export async function signatureFor(signer: ReportSigner | null, admin: Admin | null): Promise<SignatureImage | null> {
+export async function signatureFor(
+  report: { id: string; signer: ReportSigner | null },
+  admin: Admin | null,
+): Promise<SignatureImage | null> {
+  const signer = report.signer;
   if (!signer || !admin) return null;
-  const { data: settings } = await admin.from("lab_settings").select("signer_name, signer_signature").maybeSingle();
+  // The service role sees every clinic's signer: take the one of the report's clinic.
+  const { data: owner } = await admin.from("lab_reports").select("clinic_id").eq("id", report.id).maybeSingle();
+  if (!owner) return null;
+  const { data: settings } = await admin
+    .from("lab_settings")
+    .select("signer_name, signer_signature")
+    .eq("clinic_id", owner.clinic_id)
+    .maybeSingle();
   if (!settings?.signer_signature || normalize(settings.signer_name) !== normalize(signer.name)) return null;
   const { data: file, error } = await admin.storage.from(SIGNATURE_BUCKET).download(settings.signer_signature);
   if (error || !file) {

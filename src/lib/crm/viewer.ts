@@ -1,14 +1,21 @@
 import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
-import { getCurrentProfile, requireUser } from "@/lib/auth";
+import { getCurrentProfile, requireUser, type ClinicContext } from "@/lib/auth";
+import type { Feature } from "./features";
 import { can, isRole, type Permissions, type Role } from "./roles";
 
 export type Viewer = {
   /** The member's profile id (the auth user id). */
   id: string;
-  /** The member's role, from their profile. */
+  /** The member's role in the clinic they are working in. */
   role: Role;
+  /** The clinic they are working in: their own, or the one a platform administrator entered. */
+  clinic: ClinicContext;
+  /** Runs the platform: sees every clinic and works inside any of them as its administrator. */
+  isPlatformAdmin: boolean;
+  /** Whether the clinic has a feature switched on. */
+  has: (feature: Feature) => boolean;
   permissions: Permissions;
   name: string;
   firstName: string;
@@ -18,14 +25,17 @@ export type Viewer = {
 };
 
 /**
- * Signed-in member plus role. The role comes from `profiles.role`; a member
- * without one is sent to /acceso-pendiente. Reads cookies: call inside <Suspense>.
+ * Signed-in member, their role and their clinic. A member without a role or
+ * a clinic is sent to /acceso-pendiente; a platform administrator without a
+ * clinic of their own, to /plataforma to choose one. Reads cookies: call
+ * inside <Suspense>.
  */
 export const getViewer = cache(async (): Promise<Viewer> => {
   const user = await requireUser();
   const profile = await getCurrentProfile();
   const role = profile?.role;
-  if (!isRole(role)) redirect("/acceso-pendiente");
+  const clinic = profile?.clinic;
+  if (!isRole(role) || !clinic) redirect(profile?.isPlatformAdmin ? "/plataforma" : "/acceso-pendiente");
 
   const email = profile?.email ?? user.email;
   const name = profile?.full_name?.trim() || email || "Miembro";
@@ -35,6 +45,9 @@ export const getViewer = cache(async (): Promise<Viewer> => {
   return {
     id: user.id,
     role,
+    clinic,
+    isPlatformAdmin: profile?.isPlatformAdmin === true,
+    has: (feature) => clinic.features.includes(feature),
     permissions: can(role),
     name,
     firstName,

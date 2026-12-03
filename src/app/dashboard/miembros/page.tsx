@@ -47,7 +47,7 @@ export default async function MembersPage() {
       </Card>
 
       <Suspense fallback={<TeamLoading />}>
-        <Team selfId={viewer.id} />
+        <Team selfId={viewer.id} clinicId={viewer.clinic.id} />
       </Suspense>
 
       <Card className="overflow-x-auto">
@@ -101,9 +101,14 @@ export default async function MembersPage() {
 
 // The member list, read fresh on every request (not cached) so it reflects
 // setMemberRole and inviteMember as soon as they call refresh().
-async function Team({ selfId }: { selfId: string }) {
+async function Team({ selfId, clinicId }: { selfId: string; clinicId: string }) {
   const supabase = await createClient();
-  const { data } = await supabase.from("profiles").select("id, email, full_name, avatar_url, role, created_at").order("created_at");
+  // A platform administrator may read every account: list this clinic's only.
+  const { data } = await supabase
+    .from("profiles")
+    .select("id, email, full_name, avatar_url, role, created_at")
+    .eq("clinic_id", clinicId)
+    .order("created_at");
   const members = data ?? [];
 
   return (

@@ -137,7 +137,7 @@ export async function bookOnline(request: BookingRequest): Promise<BookingResult
     // the clinic's number is connected, their confirmation.
     const documentNumber = cleanDocument(documentType, typed);
     after(() =>
-      Promise.all([deliverDoctorAlerts(), afterOnlineBooking({ documentType, documentNumber, day, time, optIn: true })]).then(
+      Promise.all([deliverDoctorAlerts(), afterOnlineBooking({ calendarId, documentType, documentNumber, day, time, optIn: true })]).then(
         () => undefined,
       ),
     );

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { getViewer } from "./viewer";
 import { createClient } from "@/lib/supabase/server";
 import type { Tables } from "@/lib/supabase/database.types";
 import type { LeadSource, LeadStage } from "./leads";
@@ -88,10 +89,19 @@ export async function campaignOptions() {
   return data ?? [];
 }
 
-/** Front desk and administrators: who can own a lead. */
+/**
+ * Front desk and administrators of the clinic: who can own a lead. Named by
+ * clinic because a platform administrator may read every clinic's accounts.
+ */
 export async function leadOwners() {
+  const viewer = await getViewer();
   const supabase = await createClient();
-  const { data } = await supabase.from("profiles").select("id, full_name, email, avatar_url").in("role", ["staff", "admin"]).order("full_name");
+  const { data } = await supabase
+    .from("profiles")
+    .select("id, full_name, email, avatar_url")
+    .eq("clinic_id", viewer.clinic.id)
+    .in("role", ["staff", "admin"])
+    .order("full_name");
   return (data ?? []).map((p) => ({ id: p.id, name: p.full_name?.trim() || p.email || "Miembro", avatarUrl: p.avatar_url }));
 }
 

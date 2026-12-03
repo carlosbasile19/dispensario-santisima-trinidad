@@ -127,7 +127,7 @@ export type LabSettings = Database["public"]["Tables"]["lab_settings"]["Row"];
 
 export const getLabSettings = cache(async (): Promise<LabSettings | null> => {
   const supabase = await createClient();
-  const { data } = await supabase.from("lab_settings").select("id, signer_name, signer_title, signer_id_number, signer_registry, signer_college, signer_signature, updated_at, updated_by").maybeSingle();
+  const { data } = await supabase.from("lab_settings").select("clinic_id, signer_name, signer_title, signer_id_number, signer_registry, signer_college, signer_signature, updated_at, updated_by").maybeSingle();
   return data;
 });
 
@@ -143,7 +143,7 @@ export const signerOf = (settings: LabSettings | null): ReportSigner | null =>
       }
     : null;
 
-export type Delivery = Database["public"]["Tables"]["lab_report_deliveries"]["Row"];
+export type Delivery = Omit<Database["public"]["Tables"]["lab_report_deliveries"]["Row"], "clinic_id">;
 
 export async function getDeliveries(reportId: string) {
   const supabase = await createClient();
