@@ -25,8 +25,10 @@ export const TEMPLATE_LANGUAGE = "es";
 
 /** Messages about a visit (rows of whatsapp_messages). */
 export type MessageKind = "confirmation" | "reminder";
-/** Every template the clinic submits: the visit messages, the lab results and the doctors' alert. */
-export type TemplateKind = MessageKind | "lab_results" | "doctor_alert";
+/** The messages to leads: the welcome when they accept WhatsApp, and a follow-up after the 24-hour window closed. */
+export type LeadTemplateKind = "lead_welcome" | "lead_follow_up";
+/** Every template the clinic submits: the visit messages, the lab results, the doctors' alert and the leads' messages. */
+export type TemplateKind = MessageKind | "lab_results" | "doctor_alert" | LeadTemplateKind;
 
 /** The three buttons of both templates, in order. Meta allows 25 characters each. */
 export const REPLY_BUTTONS = [
@@ -43,6 +45,8 @@ const lines = (...parts: string[]) => parts.join("\n");
 
 type TemplateDefinition = {
   name: string;
+  /** Meta's category. Visit, results and alert messages are UTILITY; the leads' messages promote the clinic, so MARKETING. */
+  category?: "UTILITY" | "MARKETING";
   label: string;
   /** What it is for, on the WhatsApp page. */
   description: string;
@@ -120,9 +124,63 @@ export const TEMPLATES: Record<TemplateKind, TemplateDefinition> = {
       "Puedes ver los detalles en la agenda de la plataforma.",
     ),
   },
+  lead_welcome: {
+    name: "bienvenida_lead",
+    category: "MARKETING",
+    label: "Bienvenida a un lead",
+    description: "Sale cuando alguien que pidió información acepta WhatsApp: desde el formulario de la página o desde su ficha en Leads.",
+    buttons: false,
+    body: lines(
+      `Hola, {{1}}. Gracias por tu interés en el ${LEGAL_NAME}.`,
+      "",
+      "Recibimos tu solicitud de información sobre {{2}}. Por este chat te ayudamos con precios, horarios y tu cita.",
+      "",
+      "¿En qué te podemos ayudar?",
+    ),
+  },
+  lead_follow_up: {
+    name: "seguimiento_lead",
+    category: "MARKETING",
+    label: "Seguimiento a un lead",
+    description: "Se envía a mano desde la ficha del lead cuando pasaron más de 24 horas desde su último mensaje.",
+    buttons: false,
+    body: lines(
+      `Hola, {{1}}. Te escribimos del ${LEGAL_NAME} para dar seguimiento a tu consulta sobre {{2}}.`,
+      "",
+      "¿Te gustaría agendar una cita? Responde a este mensaje y con gusto te ayudamos.",
+    ),
+  },
 };
 
 export const TEMPLATE_KINDS = Object.keys(TEMPLATES) as TemplateKind[];
+
+export const templateCategory = (kind: TemplateKind) => TEMPLATES[kind].category ?? "UTILITY";
+
+/** The two quick replies of the leads' messages. A tap opens the 24-hour window for free text. */
+export const LEAD_BUTTONS = ["Quiero agendar una cita", "Tengo una pregunta"] as const;
+const LEAD_FOOTER = "Responde BAJA si no quieres recibir más mensajes.";
+const LEAD_EXAMPLE = ["Ana", "consultas de medicina general"];
+
+/** What a lead asked about, as the message says it: {{2}} of the leads' templates. */
+export function leadInterestPhrase(area: ServiceArea | null) {
+  return area === "medicina"
+    ? "consultas de medicina"
+    : area === "odontologia"
+      ? "odontología"
+      : area === "bioanalisis"
+        ? "análisis de laboratorio"
+        : "nuestros servicios";
+}
+
+/** {{1}} first name, {{2}} what they asked about. */
+export const leadTemplateParams = ({ firstName, interest }: { firstName: string; interest: ServiceArea | null }) => [
+  clean(firstName.split(" ")[0] || firstName, 40) || "hola",
+  clean(leadInterestPhrase(interest), 60),
+];
+
+/** A template's text with its parameters filled in, as the chat on the lead's page shows it. */
+export const renderTemplate = (kind: TemplateKind, params: string[]) =>
+  TEMPLATES[kind].body.replace(/\{\{(\d+)\}\}/g, (_, n: string) => params[Number(n) - 1] ?? "");
 
 /** Undelivered after 12 hours (the phone was off), a message is dropped instead of arriving late. */
 export const TEMPLATE_TTL_SECONDS = 12 * 60 * 60;
@@ -139,6 +197,13 @@ export function templateComponents(kind: TemplateKind, { samplePdfUrl }: { sampl
       { type: "header", format: "document", example: { header_handle: [samplePdfUrl ?? ""] } },
       { type: "body", text: TEMPLATES[kind].body, example: { body_text: [LAB_EXAMPLE] } },
       { type: "footer", text: "Documento correspondiente a tu solicitud de laboratorio." },
+    ];
+  }
+  if (kind === "lead_welcome" || kind === "lead_follow_up") {
+    return [
+      { type: "body", text: TEMPLATES[kind].body, example: { body_text: [LEAD_EXAMPLE] } },
+      { type: "footer", text: LEAD_FOOTER },
+      { type: "buttons", buttons: LEAD_BUTTONS.map((text) => ({ type: "quick_reply", text })) },
     ];
   }
   if (kind === "doctor_alert") {

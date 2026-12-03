@@ -17,7 +17,7 @@ import { QUALITY_LABEL, templateStatus, tierLabel } from "@/lib/whatsapp/labels"
 import { syncTemplateStatuses } from "@/lib/whatsapp/send";
 import { templateReviewAction } from "@/lib/whatsapp/template-review";
 import { saveTemplateStatuses } from "@/lib/whatsapp/template-status";
-import { TEMPLATE_KINDS, TEMPLATE_LANGUAGE, TEMPLATE_TTL_SECONDS, TEMPLATES, templateComponents } from "@/lib/whatsapp/templates";
+import { TEMPLATE_KINDS, TEMPLATE_LANGUAGE, TEMPLATE_TTL_SECONDS, TEMPLATES, templateCategory, templateComponents } from "@/lib/whatsapp/templates";
 import { createTemplate, getConnectUrl, getNumberInfo, listWhatsAppAccounts, updateTemplate, ZernioError } from "@/lib/whatsapp/zernio";
 
 // The WhatsApp page (administrators only). Every action checks the member
@@ -102,6 +102,8 @@ export async function saveWhatsAppSwitches(_prev: FormState, formData: FormData)
       send_reminders: formData.get("send_reminders") === "on",
       send_doctor_alerts: formData.get("send_doctor_alerts") === "on",
       send_lab_results: formData.get("send_lab_results") === "on",
+      send_lead_messages: formData.get("send_lead_messages") === "on",
+      capture_whatsapp_leads: formData.get("capture_whatsapp_leads") === "on",
     })
     .eq("id", true);
   if (error) return { error: dbErrorMessage(error) };
@@ -170,9 +172,10 @@ export async function submitWhatsAppTemplates(): Promise<FormState> {
         accountId: account.zernio_account_id,
         name: TEMPLATES[kind].name,
         language: TEMPLATE_LANGUAGE,
-        category: "UTILITY",
+        category: templateCategory(kind),
         components: templateComponents(kind, { samplePdfUrl }),
-        ttlSeconds: TEMPLATE_TTL_SECONDS,
+        // A marketing message may arrive late; only the visit and results messages expire.
+        ttlSeconds: templateCategory(kind) === "UTILITY" ? TEMPLATE_TTL_SECONDS : undefined,
       });
       await saveTemplateStatuses(admin, [created]);
     }

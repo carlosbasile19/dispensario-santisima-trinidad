@@ -12,9 +12,11 @@ import { sendText } from "./zernio";
 // database work happens here, and the one Zernio call (the reply to a
 // patient's button) is handed back to run after the response.
 //
-// Message text is never stored. With Coexistence every chat of the number
-// arrives here too; only button answers to our own messages are used, and
-// the front desk keeps answering everything else from the WhatsApp Business app.
+// With Coexistence every chat of the number arrives here too. The text of a
+// patient's message is never stored: only button answers to our own messages
+// are used, and the front desk keeps answering everything else from the
+// WhatsApp Business app. The exception is leads: their messages are kept
+// (lead_messages) so the conversation shows on the lead's page.
 
 type Admin = NonNullable<ReturnType<typeof createAdminClient>>;
 type Json = Record<string, unknown>;
@@ -95,12 +97,25 @@ export async function handleZernioEvent(event: ZernioEvent, admin: Admin, config
           detail: str(failure.message) || str(failure.title) || undefined,
         });
         if (statusError) throw new Error(`whatsapp_record_status: ${statusError.message}`);
+        if (id) return null;
+      }
+      // Not a visit message: perhaps one sent to a lead.
+      for (const ref of [str(message.platformMessageId), str(message.id)].filter(Boolean)) {
+        const { data: id, error: leadError } = await admin.rpc("lead_message_record_status", {
+          ref,
+          new_status: status,
+          status_at: str(event.statusAt) || new Date().toISOString(),
+          code: failure.code === undefined || failure.code === null ? undefined : String(failure.code),
+          detail: str(failure.message) || str(failure.title) || undefined,
+        });
+        if (leadError) throw new Error(`lead_message_record_status: ${leadError.message}`);
         if (id) break;
       }
       return null;
     }
 
     case "message.received":
+      await recordLeadMessage(event, admin);
       return handleReply(event, admin, config, settings.zernio_account_id);
 
     case "account.disconnected": {
@@ -144,6 +159,37 @@ export async function handleZernioEvent(event: ZernioEvent, admin: Admin, config
     default:
       return null;
   }
+}
+
+/**
+ * Keeps a message written by a lead (or, with capture_whatsapp_leads on, by a
+ * number nobody knows yet, which becomes a lead). The database decides:
+ * messages from patients who never were a lead are not stored.
+ */
+async function recordLeadMessage(event: ZernioEvent, admin: Admin) {
+  const message = obj(event.message);
+  const metadata = obj(event.metadata);
+  if (str(message.platform) && str(message.platform) !== "whatsapp") return;
+  if (str(message.direction) && str(message.direction) !== "incoming") return;
+  if (metadata.standby === true) return;
+
+  const sender = obj(message.sender);
+  const phone = str(sender.phoneNumber) || (/^\d{8,15}$/.test(str(sender.id)) ? `+${str(sender.id)}` : "");
+  const attachment = Array.isArray(message.attachments) && message.attachments.length ? "📎 Archivo adjunto" : "";
+  const body = str(message.text) || str(metadata.interactiveTitle) || str(metadata.interactiveId) || attachment;
+  if (!phone || !body) return;
+  const at = str(message.createdAt) || str(message.timestamp);
+  const receivedAt = at && !Number.isNaN(Date.parse(at)) ? new Date(at).toISOString() : undefined;
+
+  const { error } = await admin.rpc("lead_receive_message", {
+    phone,
+    body,
+    wamid: str(message.platformMessageId) || str(message.id) || undefined,
+    conversation: str(message.conversationId) || str(obj(event.conversation).id) || undefined,
+    profile_name: str(sender.name) || str(sender.displayName) || str(sender.profileName) || undefined,
+    received_at: receivedAt,
+  });
+  if (error) throw new Error(`lead_receive_message: ${error.message}`);
 }
 
 /** A patient's tap on Confirmar asistencia / Reprogramar / Cancelar cita. */

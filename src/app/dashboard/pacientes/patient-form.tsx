@@ -57,8 +57,14 @@ export function PatientForm({
   professionalId,
   today,
   inModal = false,
+  prefill,
+  leadId,
 }: {
   patient?: Patient;
+  /** Values to start a new patient with (a lead being converted). */
+  prefill?: Partial<Patient>;
+  /** The lead this new patient comes from: it is linked and marked won. */
+  leadId?: string;
   thenBook?: boolean;
   day?: string;
   /** With thenBook: the time and professional to book with (a slot picked on a calendar). */
@@ -68,6 +74,7 @@ export function PatientForm({
   today: string;
   inModal?: boolean;
 }) {
+  const values = patient ?? prefill;
   const submit = (
     <SubmitButton icon={patient ? "check" : "plus"} pendingLabel="Guardando…">
       {patient ? "Guardar cambios" : thenBook ? "Registrar y agendar" : "Registrar paciente"}
@@ -77,16 +84,17 @@ export function PatientForm({
     <ActionForm action={savePatient} className={`flex flex-col gap-5 ${inModal ? "" : "px-5 py-5"}`}>
       {patient && <input type="hidden" name="id" value={patient.id} />}
       {thenBook && <input type="hidden" name="then" value="book" />}
+      {leadId && <input type="hidden" name="lead" value={leadId} />}
       {day && <input type="hidden" name="fecha" value={day} />}
       {time && <input type="hidden" name="hora" value={time} />}
       {professionalId && <input type="hidden" name="profesional" value={professionalId} />}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Nombres">
-          <input name="first_name" required maxLength={80} autoComplete="off" defaultValue={patient?.first_name} className={inputClass} />
+          <input name="first_name" required maxLength={80} autoComplete="off" defaultValue={values?.first_name} className={inputClass} />
         </Field>
         <Field label="Apellidos">
-          <input name="last_name" required maxLength={80} autoComplete="off" defaultValue={patient?.last_name} className={inputClass} />
+          <input name="last_name" required maxLength={80} autoComplete="off" defaultValue={values?.last_name} className={inputClass} />
         </Field>
       </div>
 
@@ -94,7 +102,7 @@ export function PatientForm({
         <Field label="Documento">
           <Select
             name="id_type"
-            defaultValue={patient?.id_type ?? "V"}
+            defaultValue={values?.id_type ?? "V"}
             options={DOCUMENT_OPTIONS.filter((o) => o.value === "" || o.value in ID_TYPES)}
             searchable={false}
             panelMinWidth={220}
@@ -106,24 +114,24 @@ export function PatientForm({
             inputMode="numeric"
             maxLength={15}
             autoComplete="off"
-            defaultValue={patient?.id_number ?? ""}
+            defaultValue={values?.id_number ?? ""}
             className={`${inputClass} font-mono`}
           />
         </Field>
         <Field label="Fecha de nacimiento">
-          <input type="date" name="birth_date" min="1900-01-01" max={today} defaultValue={patient?.birth_date ?? ""} className={inputClass} />
+          <input type="date" name="birth_date" min="1900-01-01" max={today} defaultValue={values?.birth_date ?? ""} className={inputClass} />
         </Field>
         <Field label="Sexo">
-          <Select name="sex" defaultValue={patient?.sex ?? ""} options={SEX_OPTIONS} searchable={false} panelMinWidth={180} />
+          <Select name="sex" defaultValue={values?.sex ?? ""} options={SEX_OPTIONS} searchable={false} panelMinWidth={180} />
         </Field>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Teléfono">
-          <input name="phone" type="tel" maxLength={30} autoComplete="off" defaultValue={patient?.phone ?? ""} className={inputClass} />
+          <input name="phone" type="tel" maxLength={30} autoComplete="off" defaultValue={values?.phone ?? ""} className={inputClass} />
         </Field>
         <Field label="Correo">
-          <input name="email" type="email" maxLength={120} autoComplete="off" defaultValue={patient?.email ?? ""} className={inputClass} />
+          <input name="email" type="email" maxLength={120} autoComplete="off" defaultValue={values?.email ?? ""} className={inputClass} />
         </Field>
       </div>
 
@@ -133,7 +141,7 @@ export function PatientForm({
       >
         <Select
           name="whatsapp_consent"
-          defaultValue={patient ? consentValue(patient.whatsapp_consent) : "yes"}
+          defaultValue={values ? consentValue(values.whatsapp_consent) : "yes"}
           options={WHATSAPP_OPTIONS}
           searchable={false}
           panelMinWidth={280}
@@ -141,11 +149,11 @@ export function PatientForm({
       </Field>
 
       <Field label="Dirección">
-        <input name="address" maxLength={300} autoComplete="off" defaultValue={patient?.address ?? ""} className={inputClass} />
+        <input name="address" maxLength={300} autoComplete="off" defaultValue={values?.address ?? ""} className={inputClass} />
       </Field>
 
       <Field label="Notas administrativas" hint="Por ejemplo, el representante de un menor. No es historia clínica.">
-        <textarea name="notes" rows={2} maxLength={1000} defaultValue={patient?.notes ?? ""} className={`${inputClass} h-auto py-2`} />
+        <textarea name="notes" rows={2} maxLength={1000} defaultValue={values?.notes ?? ""} className={`${inputClass} h-auto py-2`} />
       </Field>
 
       {inModal ? <ModalActions>{submit}</ModalActions> : <div>{submit}</div>}
