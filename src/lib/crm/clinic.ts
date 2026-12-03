@@ -119,6 +119,12 @@ export async function clinicToday() {
   return clinicDayOf(new Date());
 }
 
+/** The current instant (ms) at request time, for "hace 5 min" and the WhatsApp window. */
+export async function clinicNow() {
+  await io();
+  return Date.now();
+}
+
 /** The clinic's calendar day of an instant, "YYYY-MM-DD". Safe in the browser (e.g. a picker's "Hoy"). */
 export const clinicDayOf = (instant: Date) => isoDay.format(instant);
 

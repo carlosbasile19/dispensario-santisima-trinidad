@@ -15,6 +15,8 @@ import { reportNumber } from "@/lib/lab/report";
 import { PAGE_SIZE, pageNumber } from "@/lib/crm/pagination";
 import { formatUsd } from "@/lib/crm/money";
 import { getViewer, type Viewer } from "@/lib/crm/viewer";
+import { SOURCE_INFO } from "@/lib/crm/leads";
+import { leadOfPatient } from "@/lib/crm/leads-data";
 import { createClient } from "@/lib/supabase/server";
 import { PatientForm } from "../patient-form";
 
@@ -94,12 +96,14 @@ async function Patient({ params, searchParams, viewer }: { params: Params; searc
   const today = await clinicToday();
   const upcomingPage = pageNumber(filters.citas);
   const pastPage = pageNumber(filters.historial);
-  const [upcomingRows, pastRows, professionals, labReports, summary] = await Promise.all([
+  const [upcomingRows, pastRows, professionals, labReports, summary, origin] = await Promise.all([
     getPatientAppointments(id, today, true, upcomingPage),
     getPatientAppointments(id, today, false, pastPage),
     getProfessionals(),
     listLabReports({ patientId: id, limit: 11 }),
     getPatientVisitSummary(id),
+    // Leads are the front desk's and the administrators'; RLS hides them from the rest.
+    viewer.permissions.leads ? leadOfPatient(id) : null,
   ]);
   const upcoming = upcomingRows.slice(0, PAGE_SIZE);
   const past = pastRows.slice(0, PAGE_SIZE);
@@ -224,6 +228,19 @@ async function Patient({ params, searchParams, viewer }: { params: Params; searc
                 <dd className="min-w-0 break-words">{value}</dd>
               </div>
             ))}
+            {origin && (
+              <div className="grid grid-cols-[100px_1fr] gap-3">
+                <dt className="text-muted">Llegó por</dt>
+                <dd className="min-w-0 break-words">
+                  <Link href={`/dashboard/leads/${origin.id}`} className="inline-flex items-center gap-1 font-medium text-teal hover:text-navy">
+                    {SOURCE_INFO[origin.source]?.label ?? "Lead"}
+                    {origin.campaign ? ` · ${origin.campaign.name}` : ""}
+                    <Icon name="chat" className="size-3.5" />
+                  </Link>
+                  <span className="block text-[12px] text-stone">Su conversación de WhatsApp sigue en Leads</span>
+                </dd>
+              </div>
+            )}
             {patient.notes && (
               <div className="grid grid-cols-[100px_1fr] gap-3">
                 <dt className="text-muted">Notas</dt>

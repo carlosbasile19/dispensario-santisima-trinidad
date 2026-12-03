@@ -173,7 +173,7 @@ export async function listTemplates(apiKey: string, accountId: string): Promise<
 /** Submits a template to Meta's review (usually minutes, up to 24 hours). */
 export async function createTemplate(
   apiKey: string,
-  template: { accountId: string; name: string; language: string; category: "UTILITY"; components: unknown[]; ttlSeconds?: number },
+  template: { accountId: string; name: string; language: string; category: "UTILITY" | "MARKETING"; components: unknown[]; ttlSeconds?: number },
 ): Promise<ZernioTemplate> {
   const data = await call<{ template?: Record<string, unknown> }>(apiKey, "/whatsapp/templates", {
     method: "POST",
@@ -260,11 +260,12 @@ export async function sendText(
   apiKey: string,
   { accountId, conversationId, text, idempotencyKey }: { accountId: string; conversationId: string; text: string; idempotencyKey: string },
 ) {
-  await call(apiKey, `/inbox/conversations/${encodeURIComponent(conversationId)}/messages`, {
-    method: "POST",
-    body: { accountId, message: text },
-    idempotencyKey,
-  });
+  const data = await call<{ data?: { messageId?: unknown }; messageId?: unknown }>(
+    apiKey,
+    `/inbox/conversations/${encodeURIComponent(conversationId)}/messages`,
+    { method: "POST", body: { accountId, message: text }, idempotencyKey },
+  );
+  return { messageId: str(data?.data?.messageId) || str(data?.messageId) };
 }
 
 // Webhooks ------------------------------------------------------------------------------

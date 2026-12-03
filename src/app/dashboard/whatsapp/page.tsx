@@ -295,6 +295,18 @@ async function WhatsAppSettings({ searchParams }: { searchParams: PageProps<"/da
               label="Resultados de laboratorio al validar"
               description="En cuanto el laboratorio valida un informe, su PDF sale al WhatsApp del paciente, protegido con su cédula (o su pasaporte, o su fecha de nacimiento si no tiene documento). Pausado, se envía a mano desde el informe."
             />
+            <Switch
+              name="send_lead_messages"
+              defaultChecked={settings?.send_lead_messages ?? true}
+              label="Bienvenida a los leads"
+              description="Cuando alguien pide información en la página y acepta WhatsApp, le llega la bienvenida. Pausado, no sale ningún mensaje a leads, tampoco desde su ficha."
+            />
+            <Switch
+              name="capture_whatsapp_leads"
+              defaultChecked={settings?.capture_whatsapp_leads ?? false}
+              label="Crear un lead con cada número nuevo que escriba"
+              description="Para los anuncios que abren un chat de WhatsApp: un número que no es paciente ni lead y escribe al centro aparece en Leads con su mensaje."
+            />
             <div>
               <SubmitButton size="sm" variant="secondary" pendingLabel="Guardando…">
                 Guardar

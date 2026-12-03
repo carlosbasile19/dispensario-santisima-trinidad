@@ -11,7 +11,8 @@ export type IconName =
   | "slots" | "calendar-check" | "map-pin" | "globe" | "chat" | "arrow-left" | "arrow-right" | "download"
   | "copy" | "link" | "external" | "trash" | "pause" | "note"
   | "file" | "printer" | "share" | "sigma" | "more" | "unlock" | "arrow-up" | "arrow-down" | "pen" | "fold"
-  | "mic" | "sparkle" | "play" | "stop";
+  | "mic" | "sparkle" | "play" | "stop"
+  | "camera" | "megaphone" | "funnel" | "board" | "list";
 
 const PATHS: Record<Exclude<IconName, keyof typeof EXTRA>, ReactNode> = {
   home: <path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1v-8.5Z" />,
@@ -203,7 +204,8 @@ const PATHS: Record<Exclude<IconName, keyof typeof EXTRA>, ReactNode> = {
 };
 
 const EXTRA: Record<
-  "file" | "printer" | "share" | "sigma" | "more" | "unlock" | "arrow-up" | "arrow-down" | "pen" | "fold" | "mic" | "sparkle" | "play" | "stop",
+  "file" | "printer" | "share" | "sigma" | "more" | "unlock" | "arrow-up" | "arrow-down" | "pen" | "fold" | "mic" | "sparkle" | "play" | "stop"
+  | "camera" | "megaphone" | "funnel" | "board" | "list",
   ReactNode
 > = {
   file: (
@@ -253,6 +255,23 @@ const EXTRA: Record<
   sparkle: <path d="M12 3.5c.6 3.9 2.6 5.9 6.5 6.5-3.9.6-5.9 2.6-6.5 6.5-.6-3.9-2.6-5.9-6.5-6.5 3.9-.6 5.9-2.6 6.5-6.5ZM18.5 15.5c.3 1.6 1 2.3 2.5 2.5-1.5.3-2.2 1-2.5 2.5-.3-1.5-1-2.2-2.5-2.5 1.5-.2 2.2-.9 2.5-2.5Z" />,
   play: <path d="M8 5.5v13l10.5-6.5L8 5.5Z" />,
   stop: <rect x="6.5" y="6.5" width="11" height="11" rx="2" />,
+  camera: (
+    <>
+      <rect x="3.5" y="3.5" width="17" height="17" rx="5" />
+      <circle cx="12" cy="12" r="3.8" />
+      <path d="M16.8 7.2h.01" />
+    </>
+  ),
+  megaphone: <path d="M4 10v4a1 1 0 0 0 1 1h2l5 4V5L7 9H5a1 1 0 0 0-1 1ZM16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" />,
+  funnel: <path d="M4 5h16l-6 7.5V19l-4-2v-4.5L4 5Z" />,
+  board: (
+    <>
+      <rect x="3.5" y="4.5" width="5" height="15" rx="1.2" />
+      <rect x="9.5" y="4.5" width="5" height="10" rx="1.2" />
+      <rect x="15.5" y="4.5" width="5" height="12.5" rx="1.2" />
+    </>
+  ),
+  list: <path d="M8.5 6.5h11M8.5 12h11M8.5 17.5h11M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01" />,
 };
 
 export function Icon({ name, className = "size-[18px]" }: { name: IconName; className?: string }) {

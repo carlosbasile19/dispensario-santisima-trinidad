@@ -220,6 +220,21 @@ Confirmations and reminders to patients, and alerts of new visits to doctors, go
   - To leave Coexistence, use the phone: Settings › Account › Business Platform › Disconnect.
 - **Costs.** Meta bills each delivered template to the clinic's WhatsApp Business Account, the doctors' alerts included: about US$0.0113 per utility message for Venezuela, charged in dollars to a card in Meta Business Suite. Answers to a patient's tap are service messages: 1,000 a month free per number. Zernio adds no markup to Meta's fees.
 
+## Leads and campaigns
+
+**Crecimiento** in the sidebar: **Leads** (front desk and administrators) and **Campañas** (administrators). Migration `20261203150000_leads_crm`, tested offline in `tests/leads-crm.test.mjs`.
+
+- **Where leads come from.**
+  - The public form **`/informacion`**, the landing page for ads. `?c=<code>` credits the lead to a campaign; without one, `utm_source` names the channel. `capture_lead` (service role only) creates the lead, or updates the open lead with the same mobile, and rate-limits by a keyed hash of the IP. A hidden field catches bots.
+  - "Nuevo lead" in Leads, for calls, Instagram DMs and walk-ins.
+  - WhatsApp: with "Crear un lead con cada número nuevo que escriba" on (Administración › WhatsApp), a number that is neither a patient, a doctor nor a lead and writes to the clinic becomes a lead. That's for click-to-WhatsApp ads.
+- **Pipeline.** Nuevo → Contactado → Interesado → Cita agendada, then **Paciente** or **Perdido**. Drag cards on the board, or use the stage bar on the lead's page. A lead becomes a patient only by being linked to one: "Convertir en paciente" (the patient form, prefilled), "Unir al paciente" when a patient already has that mobile, or on its own when a patient is registered or books online with the lead's mobile (`patients_link_lead`). A converted lead stays won. Stage changes, notes, calls and consent changes are logged in `lead_activities`.
+- **WhatsApp with leads.** When a lead accepts WhatsApp (the form's checkbox, or "Acepta" on their page), the `bienvenida_lead` template goes out at once. When they write back, the 24-hour window opens and the lead's page works as a chat (free text, `sendLeadText`). After 24 hours only `seguimiento_lead` can be sent. Both templates are **MARKETING** (Meta bills them at the marketing rate) and have two quick replies. They are submitted with the others from Administración › WhatsApp. "BAJA" or "STOP" withdraws consent.
+  - **Unlike patients' messages, a lead's conversation text is stored** (`lead_messages`), so the front desk can read it back. Only numbers that are leads (or turn into one) are stored; a patient who never was a lead is not.
+  - Statuses arrive through the same webhook (`lead_message_record_status`). "Bienvenida a los leads" in the switches pauses every lead message.
+  - After conversion the conversation stays on the lead's page, linked from the patient's page ("Llegó por").
+- **Campaigns.** Each campaign has a channel, dates, an optional budget and a code for its link. Spend is logged by day or week (`ad_spend`, administrators only). `campaign_report(from, to)` counts the leads that arrived in the period, those that booked or became patients, the period's spend, and what those patients paid after converting (non-voided payments). From that come cost per lead, cost per patient and return.
+
 ## Database rules
 
 - Every schema change is a migration in `supabase/migrations/`. Do not edit the schema from the dashboard.

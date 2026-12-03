@@ -90,6 +90,14 @@ export async function savePatient(_prev: FormState, formData: FormData): Promise
     };
   }
 
+  // Converting a lead: link it to the new patient (the database may already
+  // have, when the mobile matches) so its campaign gets the credit.
+  const lead = formData.get("lead");
+  if (isUuid(lead)) {
+    const { error: convertError } = await supabase.rpc("convert_lead", { lead, patient: data.id });
+    if (convertError) console.error("convert_lead failed", convertError.code, convertError.message);
+  }
+
   if (formData.get("then") === "book") {
     const query = new URLSearchParams({ paciente: data.id });
     const day = formData.get("fecha");

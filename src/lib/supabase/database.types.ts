@@ -16,6 +16,355 @@ export type Database = {
   }
   public: {
     Tables: {
+      ad_campaigns: {
+        Row: {
+          area: Database["public"]["Enums"]["service_area"] | null
+          budget_usd: number | null
+          channel: string
+          code: string
+          created_at: string
+          created_by: string | null
+          ends_on: string | null
+          id: string
+          name: string
+          notes: string | null
+          starts_on: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          area?: Database["public"]["Enums"]["service_area"] | null
+          budget_usd?: number | null
+          channel: string
+          code: string
+          created_at?: string
+          created_by?: string | null
+          ends_on?: string | null
+          id?: string
+          name: string
+          notes?: string | null
+          starts_on?: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          area?: Database["public"]["Enums"]["service_area"] | null
+          budget_usd?: number | null
+          channel?: string
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          ends_on?: string | null
+          id?: string
+          name?: string
+          notes?: string | null
+          starts_on?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ad_campaigns_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ad_spend: {
+        Row: {
+          amount_usd: number
+          campaign_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          note: string | null
+          spent_on: string
+        }
+        Insert: {
+          amount_usd: number
+          campaign_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          note?: string | null
+          spent_on: string
+        }
+        Update: {
+          amount_usd?: number
+          campaign_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          note?: string | null
+          spent_on?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ad_spend_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "ad_campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ad_spend_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lead_activities: {
+        Row: {
+          author_id: string | null
+          body: string | null
+          created_at: string
+          from_stage: string | null
+          id: string
+          kind: string
+          lead_id: string
+          to_stage: string | null
+        }
+        Insert: {
+          author_id?: string | null
+          body?: string | null
+          created_at?: string
+          from_stage?: string | null
+          id?: string
+          kind: string
+          lead_id: string
+          to_stage?: string | null
+        }
+        Update: {
+          author_id?: string | null
+          body?: string | null
+          created_at?: string
+          from_stage?: string | null
+          id?: string
+          kind?: string
+          lead_id?: string
+          to_stage?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lead_activities_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lead_activities_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lead_capture_attempts: {
+        Row: {
+          client_hash: string | null
+          created_at: string
+          id: number
+        }
+        Insert: {
+          client_hash?: string | null
+          created_at?: string
+          id?: number
+        }
+        Update: {
+          client_hash?: string | null
+          created_at?: string
+          id?: number
+        }
+        Relationships: []
+      }
+      lead_messages: {
+        Row: {
+          body: string
+          conversation_id: string | null
+          created_at: string
+          delivered_at: string | null
+          direction: string
+          error: string | null
+          error_code: string | null
+          failed_at: string | null
+          id: string
+          lead_id: string
+          read_at: string | null
+          sent_at: string | null
+          sent_by: string | null
+          status: string
+          template_name: string | null
+          wamid: string | null
+        }
+        Insert: {
+          body: string
+          conversation_id?: string | null
+          created_at?: string
+          delivered_at?: string | null
+          direction: string
+          error?: string | null
+          error_code?: string | null
+          failed_at?: string | null
+          id?: string
+          lead_id: string
+          read_at?: string | null
+          sent_at?: string | null
+          sent_by?: string | null
+          status?: string
+          template_name?: string | null
+          wamid?: string | null
+        }
+        Update: {
+          body?: string
+          conversation_id?: string | null
+          created_at?: string
+          delivered_at?: string | null
+          direction?: string
+          error?: string | null
+          error_code?: string | null
+          failed_at?: string | null
+          id?: string
+          lead_id?: string
+          read_at?: string | null
+          sent_at?: string | null
+          sent_by?: string | null
+          status?: string
+          template_name?: string | null
+          wamid?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lead_messages_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lead_messages_sent_by_fkey"
+            columns: ["sent_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      leads: {
+        Row: {
+          campaign_id: string | null
+          converted_at: string | null
+          created_at: string
+          created_by: string | null
+          email: string | null
+          first_name: string
+          follow_up_on: string | null
+          id: string
+          interest: Database["public"]["Enums"]["service_area"] | null
+          last_activity_at: string
+          last_inbound_at: string | null
+          last_name: string | null
+          lost_reason: string | null
+          message: string | null
+          owner_id: string | null
+          patient_id: string | null
+          phone: string | null
+          phone_e164: string | null
+          source: string
+          stage: string
+          updated_at: string
+          whatsapp_consent: boolean | null
+          whatsapp_consent_at: string | null
+          whatsapp_conversation_id: string | null
+        }
+        Insert: {
+          campaign_id?: string | null
+          converted_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          email?: string | null
+          first_name: string
+          follow_up_on?: string | null
+          id?: string
+          interest?: Database["public"]["Enums"]["service_area"] | null
+          last_activity_at?: string
+          last_inbound_at?: string | null
+          last_name?: string | null
+          lost_reason?: string | null
+          message?: string | null
+          owner_id?: string | null
+          patient_id?: string | null
+          phone?: string | null
+          phone_e164?: string | null
+          source?: string
+          stage?: string
+          updated_at?: string
+          whatsapp_consent?: boolean | null
+          whatsapp_consent_at?: string | null
+          whatsapp_conversation_id?: string | null
+        }
+        Update: {
+          campaign_id?: string | null
+          converted_at?: string | null
+          created_at?: string
+          created_by?: string | null
+          email?: string | null
+          first_name?: string
+          follow_up_on?: string | null
+          id?: string
+          interest?: Database["public"]["Enums"]["service_area"] | null
+          last_activity_at?: string
+          last_inbound_at?: string | null
+          last_name?: string | null
+          lost_reason?: string | null
+          message?: string | null
+          owner_id?: string | null
+          patient_id?: string | null
+          phone?: string | null
+          phone_e164?: string | null
+          source?: string
+          stage?: string
+          updated_at?: string
+          whatsapp_consent?: boolean | null
+          whatsapp_consent_at?: string | null
+          whatsapp_conversation_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "leads_campaign_id_fkey"
+            columns: ["campaign_id"]
+            isOneToOne: false
+            referencedRelation: "ad_campaigns"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leads_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leads_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leads_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       appointment_items: {
         Row: {
           appointment_id: string
@@ -1203,6 +1552,7 @@ export type Database = {
       }
       whatsapp_settings: {
         Row: {
+          capture_whatsapp_leads: boolean
           connected: boolean
           connected_at: string | null
           connected_by: string | null
@@ -1212,12 +1562,14 @@ export type Database = {
           phone: string | null
           send_confirmations: boolean
           send_doctor_alerts: boolean
+          send_lead_messages: boolean
           send_lab_results: boolean
           send_reminders: boolean
           updated_at: string
           zernio_account_id: string | null
         }
         Insert: {
+          capture_whatsapp_leads?: boolean
           connected?: boolean
           connected_at?: string | null
           connected_by?: string | null
@@ -1227,12 +1579,14 @@ export type Database = {
           phone?: string | null
           send_confirmations?: boolean
           send_doctor_alerts?: boolean
+          send_lead_messages?: boolean
           send_lab_results?: boolean
           send_reminders?: boolean
           updated_at?: string
           zernio_account_id?: string | null
         }
         Update: {
+          capture_whatsapp_leads?: boolean
           connected?: boolean
           connected_at?: string | null
           connected_by?: string | null
@@ -1242,6 +1596,7 @@ export type Database = {
           phone?: string | null
           send_confirmations?: boolean
           send_doctor_alerts?: boolean
+          send_lead_messages?: boolean
           send_lab_results?: boolean
           send_reminders?: boolean
           updated_at?: string
@@ -1327,6 +1682,50 @@ export type Database = {
       }
     }
     Functions: {
+      campaign_report: {
+        Args: { from_day: string; to_day: string }
+        Returns: Json
+      }
+      capture_lead: {
+        Args: {
+          campaign_code?: string
+          client?: string
+          consent?: boolean
+          email?: string
+          first_name: string
+          interest?: string
+          last_name: string
+          message?: string
+          phone: string
+          utm_source?: string
+        }
+        Returns: Json
+      }
+      convert_lead: {
+        Args: { lead: string; patient: string }
+        Returns: string
+      }
+      lead_message_record_status: {
+        Args: {
+          code?: string
+          detail?: string
+          new_status: string
+          ref: string
+          status_at: string
+        }
+        Returns: string
+      }
+      lead_receive_message: {
+        Args: {
+          body: string
+          conversation?: string
+          phone: string
+          profile_name?: string
+          received_at?: string
+          wamid?: string
+        }
+        Returns: Json
+      }
       accounting_report: {
         Args: { bucket: string; from_day: string; to_day: string }
         Returns: Json

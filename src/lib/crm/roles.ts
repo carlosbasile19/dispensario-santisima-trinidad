@@ -32,6 +32,10 @@ export type Permissions = {
   labReports: boolean;
   /** Contabilidad: the price list, any day's BCV rate, voiding payments, expenses and suppliers. */
   accounting: boolean;
+  /** Leads: the pipeline of people interested in the clinic, and their WhatsApp chat. */
+  leads: boolean;
+  /** Campañas: the ads, what they cost and the patients they brought. */
+  campaigns: boolean;
   management: boolean;
   members: boolean;
 };
@@ -54,6 +58,8 @@ export const ROLE_INFO: Record<
       labReports: true,
       manageCalendars: false,
       accounting: false,
+      leads: false,
+      campaigns: false,
       management: false,
       members: false,
     },
@@ -72,6 +78,8 @@ export const ROLE_INFO: Record<
       labReports: false,
       manageCalendars: false,
       accounting: false,
+      leads: false,
+      campaigns: false,
       management: false,
       members: false,
     },
@@ -90,6 +98,8 @@ export const ROLE_INFO: Record<
       labReports: false,
       manageCalendars: false,
       accounting: false,
+      leads: true,
+      campaigns: false,
       management: false,
       members: false,
     },
@@ -108,6 +118,8 @@ export const ROLE_INFO: Record<
       labReports: true,
       manageCalendars: true,
       accounting: true,
+      leads: true,
+      campaigns: true,
       management: true,
       members: true,
     },
@@ -128,7 +140,7 @@ export const ROLE_ICON: Record<Role, IconName> = {
 export const roleOptions = () =>
   ROLES.map((role) => ({ value: role, label: ROLE_INFO[role].label, description: ROLE_INFO[role].description, icon: ROLE_ICON[role] }));
 
-export type NavIcon = "home" | "calendar" | "slots" | "patients" | "flask" | "ledger" | "building" | "chat" | "team" | "key";
+export type NavIcon = "home" | "calendar" | "slots" | "patients" | "flask" | "ledger" | "building" | "chat" | "team" | "key" | "funnel" | "megaphone";
 export type NavItem = { href: string; label: string; icon: NavIcon };
 export type NavGroup = { title: string; items: NavItem[] };
 
@@ -147,6 +159,10 @@ export function navFor(role: Role): NavGroup[] {
       ],
     },
   ];
+  const growth: NavItem[] = [];
+  if (p.leads) growth.push({ href: "/dashboard/leads", label: "Leads", icon: "funnel" });
+  if (p.campaigns) growth.push({ href: "/dashboard/campanas", label: "Campañas", icon: "megaphone" });
+  if (growth.length) groups.push({ title: "Crecimiento", items: growth });
   const adminItems: NavItem[] = [];
   if (p.accounting) adminItems.push({ href: "/dashboard/contabilidad", label: "Contabilidad", icon: "ledger" });
   if (p.management) adminItems.push({ href: "/dashboard/gestion", label: "Gestión", icon: "building" });
@@ -189,6 +205,8 @@ export const PERMISSION_MATRIX: { group: string; rows: { label: string; level: (
   {
     group: "Administración",
     rows: [
+      { label: "Leads: seguimiento y chat de WhatsApp", level: (r) => (can(r).leads ? "full" : "none") },
+      { label: "Campañas: inversión publicitaria y resultados", level: (r) => (can(r).campaigns ? "full" : "none") },
       { label: "Contabilidad: tarifas, tasas BCV, gastos y anular cobros", level: (r) => (can(r).accounting ? "full" : "none") },
       { label: "Gestión del centro", level: (r) => (can(r).management ? "full" : "none") },
       { label: "Miembros y permisos", level: (r) => (can(r).members ? "full" : "none") },
