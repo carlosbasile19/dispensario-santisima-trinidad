@@ -174,6 +174,7 @@ async function deliver(
 
     const result = await sendTemplate(config.apiKey, {
       accountId: settings.zernio_account_id,
+      idempotencyKey: `lab-${delivery.id}`,
       toE164: phone,
       name: TEMPLATES.lab_results.name,
       language: TEMPLATE_LANGUAGE,

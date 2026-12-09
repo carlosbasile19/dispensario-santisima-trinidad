@@ -21,7 +21,7 @@ const nowIso = () => new Date().toISOString();
 
 function errorOf(error: unknown) {
   if (error instanceof ZernioError) {
-    return { code: (error.platformCode ?? error.code ?? String(error.status)).slice(0, 40), message: error.message.slice(0, 500) };
+    return { code: error.deliveryCode.slice(0, 40), message: error.message.slice(0, 500) };
   }
   return { code: "error", message: (error instanceof Error ? error.message : String(error)).slice(0, 500) };
 }
@@ -30,7 +30,7 @@ function errorOf(error: unknown) {
 const friendly = (code: string, message: string) =>
   code === "131026"
     ? "Ese número no tiene WhatsApp o no puede recibir mensajes."
-    : code === "131047" || code === "TEMPLATE_REQUIRED"
+    : code === "131047" || code === "template_required"
       ? "Pasaron más de 24 horas desde su último mensaje: envíale la plantilla de seguimiento."
       : `WhatsApp no aceptó el mensaje: ${message}`;
 
@@ -103,7 +103,7 @@ export async function sendLeadTemplate(
   if (error || !row) return { ok: false, error: "No se pudo registrar el mensaje." };
 
   try {
-    const result = await sendTemplate(config.apiKey, { accountId, toE164: lead.phone_e164, name: template.name, language: TEMPLATE_LANGUAGE, params });
+    const result = await sendTemplate(config.apiKey, { accountId, idempotencyKey: `lead-${row.id}`, toE164: lead.phone_e164, name: template.name, language: TEMPLATE_LANGUAGE, params });
     await Promise.all([
       admin
         .from("lead_messages")
@@ -150,7 +150,6 @@ export async function sendLeadText(
 
   try {
     const result = await sendText(config.apiKey, {
-      accountId,
       conversationId: lead.whatsapp_conversation_id,
       text: body,
       idempotencyKey: `lead-${row.id}`,

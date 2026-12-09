@@ -9,16 +9,14 @@
 //   1. finds or creates the profile "Centro Médico Integral Santísima Trinidad"
 //      (externalId dst-clinic) with zero content retention: Zernio keeps ids
 //      and statuses, never message text, which suits patient data;
-//   2. creates an API key limited to that profile (ZERNIO_API_KEY), so the
-//      platform cannot reach the team's other profiles;
-//   3. creates (or updates) a webhook limited to that profile, pointing at
-//      SITE_URL/api/whatsapp/webhook, with a new secret (ZERNIO_WEBHOOK_SECRET).
-// Safe to run again: it reuses the profile and the webhook for that URL. Each
-// run creates a new API key and a new webhook secret, so update Vercel and
-// revoke the old key in Zernio.
-import { randomBytes } from "node:crypto";
+//   2. verifies the clinic's existing WhatsApp webhook and reads its signing secret;
+//   3. creates an API key limited to the profile. Each successful run issues a new
+//      key. Update Vercel and revoke the superseded key in Zernio.
+import { randomUUID } from "node:crypto";
+import "./lib/load-typescript.mjs";
 
-const BASE = "https://zernio.com/api/v1";
+const { call, list } = await import("../src/lib/whatsapp/zernio-client.ts");
+
 const PROFILE = {
   name: "Centro Médico Integral Santísima Trinidad",
   externalId: "dst-clinic",
@@ -43,78 +41,58 @@ if (!adminKey || !site || !/^https:\/\/[^/]+$/.test(site)) {
 }
 const webhookUrl = `${site}/api/whatsapp/webhook`;
 
-async function zernio(path, { method = "GET", body } = {}) {
-  const response = await fetch(`${BASE}${path}`, {
-    method,
-    headers: { Authorization: `Bearer ${adminKey}`, ...(body ? { "Content-Type": "application/json" } : {}) },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  const text = await response.text();
-  let data = null;
-  try {
-    data = text ? JSON.parse(text) : null;
-  } catch {
-    data = { raw: text };
-  }
-  if (!response.ok) {
-    const error = new Error(`${method} ${path} → ${response.status}: ${data?.error ?? data?.message ?? text}`);
-    error.status = response.status;
-    throw error;
-  }
-  return data;
-}
-
 // 1. The clinic's profile ---------------------------------------------------------------
-let profile = (await zernio(`/profiles?externalId=${encodeURIComponent(PROFILE.externalId)}`)).profiles?.[0];
+let profile = (await list(adminKey, "/profiles", { externalId: PROFILE.externalId }))[0];
 if (profile) {
-  console.log(`Profile found: ${profile.name} (${profile._id})`);
+  console.log(`Profile found: ${profile.name} (${profile.id})`);
 } else {
   try {
-    profile = (await zernio("/profiles", { method: "POST", body: { ...PROFILE, contentRetention: "none" } })).profile;
+    profile = await call(adminKey, "/profiles", { method: "POST", idempotencyKey: randomUUID(), body: { ...PROFILE, contentRetention: "none" } });
   } catch (error) {
     // Zero content retention needs the team owner; create it without and warn.
-    if (error.status !== 403) throw error;
-    profile = (await zernio("/profiles", { method: "POST", body: PROFILE })).profile;
+    if (error.code !== "insufficient_permissions") throw error;
+    profile = await call(adminKey, "/profiles", { method: "POST", idempotencyKey: randomUUID(), body: PROFILE });
     console.warn("Created the profile without zero content retention (only the team owner can turn it on).");
   }
-  console.log(`Profile created: ${profile.name} (${profile._id})`);
+  console.log(`Profile created: ${profile.name} (${profile.id})`);
 }
 if (profile.contentRetention !== "none") {
   try {
-    await zernio(`/profiles/${profile._id}`, { method: "PUT", body: { contentRetention: "none" } });
+    await call(adminKey, `/profiles/${encodeURIComponent(profile.id)}`, { method: "PATCH", body: { contentRetention: "none" } });
     console.log("Zero content retention: on.");
   } catch (error) {
     console.warn(`Could not turn on zero content retention (${error.message}). Turn it on in Zernio if you can.`);
   }
 }
 
-// 2. A key limited to that profile ----------------------------------------------------------
-const { apiKey } = await zernio("/api-keys", {
+// v2 can read the clinic's event subscriptions. The dashboard provisions WhatsApp events.
+const webhooks = await list(adminKey, "/webhooks");
+const webhook = webhooks.find((candidate) =>
+  candidate.url === webhookUrl && candidate.isActive && candidate.hasSecret &&
+  candidate.profileIds.length === 1 && candidate.profileIds[0] === profile.id &&
+  candidate.accountIds.length === 0 && EVENTS.every((event) => candidate.events.includes(event))
+);
+if (!webhook) {
+  throw new Error(`In https://zernio.com/dashboard/webhooks, create or update an active, signed webhook for ${webhookUrl}. ` +
+    `Limit it to profile ${profile.id}, leave the account filter empty, and subscribe to ${EVENTS.join(", ")}. Then rerun setup.`);
+}
+const { secret } = await call(adminKey, `/webhooks/${encodeURIComponent(webhook.id)}/credentials`);
+if (!secret) throw new Error("Run setup with the team owner's or an admin's key to read the webhook signing secret.");
+
+// Issue the profile key only after verifying the subscription and its credentials.
+const apiKey = await call(adminKey, "/api-keys", {
   method: "POST",
-  body: { name: "Santísima Trinidad · plataforma", scope: "profiles", profileIds: [profile._id], permission: "read-write" },
+  body: { name: "Santísima Trinidad · plataforma", scope: "profiles", profileIds: [profile.id], permission: "read-write" },
 });
 if (!apiKey?.key) throw new Error("Zernio did not return the new key.");
 console.log(`API key created: ${apiKey.name ?? "Santísima Trinidad · plataforma"} (${apiKey.keyPreview ?? apiKey.id})`);
-
-// 3. The webhook --------------------------------------------------------------------------
-const secret = randomBytes(32).toString("hex");
-const { webhooks = [] } = await zernio("/webhooks/settings");
-const existing = webhooks.find((w) => w.url === webhookUrl);
-const subscription = { name: "Santísima Trinidad · WhatsApp", url: webhookUrl, secret, events: EVENTS, profileIds: [profile._id], isActive: true };
-if (existing) {
-  await zernio("/webhooks/settings", { method: "PUT", body: { webhookId: existing._id, ...subscription } });
-  console.log(`Webhook updated: ${webhookUrl}`);
-} else {
-  await zernio("/webhooks/settings", { method: "POST", body: subscription });
-  console.log(`Webhook created: ${webhookUrl}`);
-}
 
 console.log(`
 Add these to Vercel (Project → Settings → Environment Variables, Production
 and Preview), then redeploy:
 
 ZERNIO_API_KEY=${apiKey.key}
-ZERNIO_PROFILE_ID=${profile._id}
+ZERNIO_PROFILE_ID=${profile.id}
 ZERNIO_WEBHOOK_SECRET=${secret}
 
 Then, in the platform: Administración → WhatsApp → Conectar WhatsApp, with

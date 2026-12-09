@@ -40,7 +40,7 @@ async function requestOrigin() {
 
 const zernioProblem = (error: unknown, fallback: string) => {
   if (error instanceof ZernioError) {
-    if (error.status === 401 || error.status === 403) return "Zernio rechazó la clave: revisa ZERNIO_API_KEY.";
+    if (error.code === "invalid_credentials" || error.code === "insufficient_permissions") return "Zernio rechazó la clave: revisa ZERNIO_API_KEY.";
     return `${fallback} Zernio respondió: ${error.message}`;
   }
   return fallback;
@@ -53,12 +53,7 @@ async function connectedAccount() {
   return data?.zernio_account_id ? data : null;
 }
 
-/**
- * Starts the connection: Zernio's hosted signup (in Spanish) opens Meta's
- * Embedded Signup, where the administrator logs in with Facebook, enters the
- * clinic's number and scans a QR code with the WhatsApp Business app. The
- * browser comes back to /api/whatsapp/callback.
- */
+/** Starts Meta's signup and binds its callback to this administrator's browser. */
 export async function connectWhatsApp(): Promise<FormState> {
   const viewer = await getViewer();
   if (!viewer.permissions.management) return { error: NO_ACCESS };
@@ -87,7 +82,6 @@ export async function connectWhatsApp(): Promise<FormState> {
     secure: redirectUrl.startsWith("https://"),
     sameSite: "lax",
     path: "/api/whatsapp/callback",
-    // Zernio's hosted signup page expires after 60 minutes.
     maxAge: 60 * 60,
   });
   redirect(authUrl);
@@ -165,13 +159,12 @@ export async function submitWhatsAppTemplates(): Promise<FormState> {
     const submissions = TEMPLATE_KINDS.flatMap((kind) => {
       const existing = remote.find((t) => t.name === TEMPLATES[kind].name && t.language === TEMPLATE_LANGUAGE);
       const action = templateReviewAction(existing?.status);
-      return action ? [{ kind, action }] : [];
+      return action ? [{ kind, existing }] : [];
     });
     // The results template's review needs a sample PDF Meta can download: a report of a fictitious patient.
     const samplePdfUrl = `${process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/$/, "") || (await requestOrigin())}/laboratorio/informe-de-ejemplo.pdf`;
-    for (const { kind, action } of submissions) {
-      const submit = action === "update" ? updateTemplate : createTemplate;
-      const created = await submit(config.apiKey, {
+    for (const { kind, existing } of submissions) {
+      const template = {
         accountId: account.zernio_account_id,
         name: TEMPLATES[kind].name,
         language: TEMPLATE_LANGUAGE,
@@ -179,7 +172,10 @@ export async function submitWhatsAppTemplates(): Promise<FormState> {
         components: templateComponents(kind, { samplePdfUrl }),
         // A marketing message may arrive late; only the visit and results messages expire.
         ttlSeconds: templateCategory(kind) === "UTILITY" ? TEMPLATE_TTL_SECONDS : undefined,
-      });
+      };
+      const created = existing
+        ? await updateTemplate(config.apiKey, { ...template, templateId: existing.id })
+        : await createTemplate(config.apiKey, template);
       await saveTemplateStatuses(admin, account.clinic_id, [created]);
     }
     refresh();
