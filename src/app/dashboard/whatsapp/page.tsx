@@ -145,8 +145,7 @@ async function WhatsAppSettings({ searchParams }: { searchParams: PageProps<"/da
                   ))}
                 </ul>
                 <p className="text-muted">
-                  <code className="font-mono text-[12px]">node scripts/zernio-setup.mjs</code> las crea en tu cuenta de Zernio; luego
-                  vuelve a desplegar.
+                  <code className="font-mono text-[12px]">node scripts/zernio-setup.mjs</code> comprueba la suscripción del webhook y muestra los valores para Vercel.
                 </p>
               </div>
             ) : (

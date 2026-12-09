@@ -23,7 +23,7 @@ const nowIso = () => new Date().toISOString();
 
 function errorOf(error: unknown) {
   if (error instanceof ZernioError) {
-    return { code: (error.platformCode ?? error.code ?? String(error.status)).slice(0, 40), message: error.message.slice(0, 500) };
+    return { code: error.deliveryCode.slice(0, 40), message: error.message.slice(0, 500) };
   }
   return { code: "error", message: (error instanceof Error ? error.message : String(error)).slice(0, 500) };
 }
@@ -112,6 +112,7 @@ export async function deliverMessages(ids: string[], admin: Admin | null = creat
     try {
       const result = await sendTemplate(config.apiKey, {
         accountId: settings.zernio_account_id,
+        idempotencyKey: `visit-${row.id}`,
         toE164: row.to_phone,
         name: template.name,
         language: TEMPLATE_LANGUAGE,
@@ -292,6 +293,7 @@ export async function deliverDoctorAlerts(admin: Admin | null = createAdminClien
     try {
       const result = await sendTemplate(config.apiKey, {
         accountId: settings.zernio_account_id,
+        idempotencyKey: `doctor-${row.id}`,
         toE164: row.phone,
         name: template.name,
         language: TEMPLATE_LANGUAGE,

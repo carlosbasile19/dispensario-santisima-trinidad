@@ -123,7 +123,7 @@ export async function handleZernioEvent(event: ZernioEvent, admin: Admin, config
 
     case "message.received":
       await recordLeadMessage(event, admin, clinicId);
-      return handleReply(event, admin, config, clinicId, settings.zernio_account_id);
+      return handleReply(event, admin, config, clinicId);
 
     case "account.disconnected": {
       const reason = [str(account.disconnectionType), str(account.reason)].filter(Boolean).join(": ");
@@ -202,7 +202,7 @@ async function recordLeadMessage(event: ZernioEvent, admin: Admin, clinicId: str
 }
 
 /** A patient's tap on Confirmar asistencia / Reprogramar / Cancelar cita. */
-async function handleReply(event: ZernioEvent, admin: Admin, config: ZernioConfig, clinicId: string, accountId: string) {
+async function handleReply(event: ZernioEvent, admin: Admin, config: ZernioConfig, clinicId: string) {
   const message = obj(event.message);
   const metadata = obj(event.metadata);
   if (str(message.platform) && str(message.platform) !== "whatsapp") return null;
@@ -250,7 +250,7 @@ async function handleReply(event: ZernioEvent, admin: Admin, config: ZernioConfi
   if (!text || !conversation || !eventId) return null;
   return async () => {
     try {
-      await sendText(config.apiKey, { accountId, conversationId: conversation, text, idempotencyKey: `ack-${eventId}` });
+      await sendText(config.apiKey, { conversationId: conversation, text, idempotencyKey: `ack-${eventId}` });
     } catch (failure) {
       console.error("WhatsApp acknowledgement failed", failure instanceof Error ? failure.message : failure);
     }

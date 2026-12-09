@@ -1,6 +1,5 @@
 // The WhatsApp templates the clinic sends, as they are submitted to Meta for
-// review (Zernio's POST /v1/whatsapp/templates takes Meta's component shapes,
-// with lowercase types), and the values each message fills in.
+// review, using Meta's lowercase component types, and the values each message fills in.
 //
 // All are UTILITY templates: about a visit the patient booked or the results
 // they are waiting for, with no promotion, which is what Meta's utility

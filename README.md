@@ -220,9 +220,9 @@ Confirmations and reminders to patients, and alerts of new visits to doctors, go
   ZERNIO_ADMIN_KEY=<full-access key> SITE_URL=https://<production-domain> node scripts/zernio-setup.mjs
   ```
 
-  It creates the clinic's profile in your existing Zernio team with zero content retention. It also creates an API key and a webhook, both limited to that profile, and prints `ZERNIO_API_KEY`, `ZERNIO_PROFILE_ID` and `ZERNIO_WEBHOOK_SECRET` for Vercel. Webhooks reach the production domain only.
+  Setup finds or creates the clinic profile and requests zero content retention. It checks for an active, signed webhook on the production URL, scoped to that profile and all its accounts. If setup reports a missing subscription, create or correct it in the [Zernio webhooks dashboard](https://zernio.com/dashboard/webhooks) using the URL, profile ID and seven event names printed by the script. Rerun setup to read the webhook secret and issue a profile-scoped API key. It prints `ZERNIO_API_KEY`, `ZERNIO_PROFILE_ID` and `ZERNIO_WEBHOOK_SECRET` for Vercel. Existing installations keep their credentials when upgrading.
 - **Connecting the number.**
-  1. Open Administración › WhatsApp › Conectar WhatsApp, with the clinic's phone at hand. Zernio's page (in Spanish) opens Meta's Embedded Signup: log in with Facebook, type the number, then scan a QR code from WhatsApp Business (Settings › Linked devices).
+  1. Open Administración › WhatsApp › Conectar WhatsApp, with the clinic's phone at hand. Follow the authorization link to Meta’s Embedded Signup. Log in with Facebook, type the number, then scan a QR code from WhatsApp Business (Settings › Linked devices).
   2. Turn off two-step verification in the app first; turn it back on afterwards.
   3. Press "Enviar a Meta para revisión" to submit the templates; it sends only those Meta has not seen yet, so press it again after a new template is added. Nothing is sent until Meta approves a template, which takes minutes to 24 hours. The `whatsapp.template.status_updated` webhook and the daily job keep the status current.
 - **Coexistence limits.**

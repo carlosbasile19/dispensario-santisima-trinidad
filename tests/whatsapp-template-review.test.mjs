@@ -31,14 +31,14 @@ test("lab review retains a PDF header and four parameters matching real delivery
 test("resubmission patches the exact language with lowercase components and preserves Meta's response", async (t) => {
   const components = templateComponents("lab_results", { samplePdfUrl: "https://clinic.test/sample.pdf" });
   t.mock.method(globalThis, "fetch", async (url, init) => {
-    assert.equal(url.href, `https://zernio.com/api/v1/whatsapp/templates/${TEMPLATES.lab_results.name}`);
+    assert.equal(url.href, `https://api.zernio.com/v2/channels/whatsapp/clinic-account/templates/meta-id`);
     assert.equal(init.method, "PATCH");
     assert.equal(init.headers.Authorization, "Bearer test-key");
     assert.equal(url.search, "");
-    assert.deepEqual(JSON.parse(init.body), { accountId: "clinic-account", language: "es", components, message_send_ttl_seconds: 43200 });
-    return Response.json({ success: true, template: { id: "meta-id", status: "PENDING" } });
+    assert.deepEqual(JSON.parse(init.body), { components, messageSendTtlSeconds: 43200 });
+    return Response.json({ id: "meta-id", name: TEMPLATES.lab_results.name, language: "es", status: "PENDING" });
   });
-  const result = await updateTemplate("test-key", { accountId: "clinic-account", name: TEMPLATES.lab_results.name, language: TEMPLATE_LANGUAGE, components, ttlSeconds: TEMPLATE_TTL_SECONDS });
+  const result = await updateTemplate("test-key", { templateId: "meta-id", accountId: "clinic-account", name: TEMPLATES.lab_results.name, language: TEMPLATE_LANGUAGE, components, ttlSeconds: TEMPLATE_TTL_SECONDS });
   assert.equal(result.id, "meta-id");
   assert.equal(result.name, TEMPLATES.lab_results.name);
   assert.equal(result.language, "es");
@@ -50,18 +50,18 @@ test("a stale rejected PATCH response is never reported as pending or retried", 
   let requests = 0;
   t.mock.method(globalThis, "fetch", async () => {
     requests++;
-    return Response.json({ success: true, template: { id: "meta-id", status: "REJECTED", rejected_reason: "INCORRECT_CATEGORY" } });
+    return Response.json({ id: "meta-id", status: "REJECTED", rejectedReason: "INCORRECT_CATEGORY" });
   });
-  const result = await updateTemplate("test-key", { accountId: "clinic-account", name: "lab", language: "es", components: [] });
+  const result = await updateTemplate("test-key", { templateId: "meta-id", accountId: "clinic-account", name: "lab", language: "es", components: [] });
   assert.equal(result.status, "REJECTED");
   assert.equal(result.reason, "INCORRECT_CATEGORY");
   assert.equal(requests, 1);
 });
 
 test("template reads retain rejection details and clear stale reasons after acceptance", async (t) => {
-  t.mock.method(globalThis, "fetch", async () => Response.json({ templates: [
-    { id: "a", name: "lab", language: "es", status: "rejected", rejected_reason: "TAG_CONTENT_MISMATCH" },
-    { id: "b", name: "lab", language: "en", status: "approved", rejected_reason: "INCORRECT_CATEGORY" },
+  t.mock.method(globalThis, "fetch", async () => Response.json({ pagination: { nextCursor: null, hasMore: false }, data: [
+    { id: "a", name: "lab", language: "es", status: "rejected", rejectedReason: "TAG_CONTENT_MISMATCH" },
+    { id: "b", name: "lab", language: "en", status: "approved", rejectedReason: "INCORRECT_CATEGORY" },
   ] }));
   const templates = await listTemplates("test-key", "clinic-account");
   assert.equal(templates[0].status, "REJECTED");
@@ -73,10 +73,10 @@ test("provider rejection propagates its status and codes without retrying", asyn
   let requests = 0;
   t.mock.method(globalThis, "fetch", async () => {
     requests++;
-    return Response.json({ error: "Template cannot be edited", code: "platform_api_error", platformError: { code: 100 } }, { status: 400 });
+    return Response.json({ error: { message: "Template cannot be edited", code: "platform_api_error", retryable: false, details: { metaCode: 100 } } }, { status: 400 });
   });
-  await assert.rejects(updateTemplate("test-key", { accountId: "clinic-account", name: "lab", language: "es", components: [] }), (error) =>
-    error instanceof ZernioError && error.status === 400 && error.code === "platform_api_error" && error.platformCode === "100");
+  await assert.rejects(updateTemplate("test-key", { templateId: "meta-id", accountId: "clinic-account", name: "lab", language: "es", components: [] }), (error) =>
+    error instanceof ZernioError && error.status === 400 && error.code === "platform_api_error" && error.deliveryCode === "100");
   assert.equal(requests, 1);
 });
 

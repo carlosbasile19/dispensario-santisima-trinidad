@@ -31,7 +31,7 @@ export async function POST(request: Request) {
     return Response.json({ error: "Invalid JSON" }, { status: 400 });
   }
   if (!event || typeof event !== "object") return Response.json({ error: "Invalid event" }, { status: 400 });
-  // POST /v1/webhooks/test and the dashboard's "Send test" carry test: true.
+  // Test deliveries from Zernio carry test: true.
   if (event.test === true || event.event === "webhook.test") return Response.json({ received: true, test: true });
 
   const id = (typeof event.id === "string" && event.id) || request.headers.get("x-zernio-event-id");

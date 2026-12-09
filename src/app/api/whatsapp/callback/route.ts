@@ -12,7 +12,7 @@ import { listWhatsAppAccounts } from "@/lib/whatsapp/zernio";
 
 export const maxDuration = 30;
 
-// Where Zernio's hosted signup sends the administrator back after Meta's
+// Where Zernio sends the administrator back after Meta's
 // Embedded Signup (connectWhatsApp in dashboard/whatsapp/actions.ts started
 // it). The query carries `connected=whatsapp&accountId=…` or `error=…`.
 // Nothing in the URL is trusted: the state must match the cookie set when

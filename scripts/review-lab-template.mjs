@@ -41,11 +41,13 @@ if (!submit || !action) {
     throw new Error(`Sample PDF is not downloadable: HTTP ${sample.status}`);
   }
   console.log("Sample PDF verified:", JSON.stringify({ status: sample.status, bytes: bytes.length }));
-  const review = action === "update" ? updateTemplate : createTemplate;
-  const result = await review(apiKey, {
+  const template = {
     accountId, name, language: TEMPLATE_LANGUAGE, category: "UTILITY",
     components: templateComponents("lab_results", { samplePdfUrl }), ttlSeconds: TEMPLATE_TTL_SECONDS,
-  });
+  };
+  const result = existing
+    ? await updateTemplate(apiKey, { ...template, templateId: existing.id })
+    : await createTemplate(apiKey, template);
   console.log("Meta submission response:", JSON.stringify(result));
   // A readback is verification, not a second submission. Webhooks may update it later.
   const current = await read();
