@@ -22,5 +22,8 @@ export const LAB_INFO = {
 export const LAB_DISCLAIMER =
   "Los resultados deben ser interpretados por su médico tratante. Los valores de referencia corresponden a los métodos de este laboratorio.";
 
+/** On the copy sent by WhatsApp, which never carries the handwritten signature. */
+export const LAB_UNSIGNED_NOTICE = `Copia digital sin firma. Si necesita el informe firmado, solicítelo en el ${LAB_INFO.clinicKind} ${LAB_INFO.clinicName}.`;
+
 /** The PDF's file name: no patient data, which travels in the message instead. */
 export const pdfFileName = (number: string) => `Resultados-Laboratorio-${number}.pdf`;
