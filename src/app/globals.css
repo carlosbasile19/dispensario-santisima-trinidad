@@ -620,3 +620,16 @@ input.no-spin {
     box-shadow: inset 3px 0 0 transparent;
   }
 }
+
+/* Presupuesto: a line slides into the quote, the total settles on each change. */
+@media (prefers-reduced-motion: no-preference) {
+  .quote-line {
+    animation: rise-soft 0.32s var(--ease-out-soft) both;
+  }
+  .quote-total {
+    animation: count-pop 0.42s var(--ease-out-soft) both;
+  }
+  .quote-added {
+    animation: chip-pop 0.36s var(--ease-out-soft) both;
+  }
+}
