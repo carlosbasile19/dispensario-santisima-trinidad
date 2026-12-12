@@ -31,7 +31,7 @@ export type Permissions = {
   manageCalendars: boolean;
   /** Laboratorio: build, validate and correct lab result reports (everyone who sees a patient can print and send them). */
   labReports: boolean;
-  /** Contabilidad: the price list, any day's BCV rate, voiding payments, expenses and suppliers. */
+  /** Contabilidad: the price list, any day's BCV rate, voiding payments, expenses and suppliers; the lab's prices and promotions. */
   accounting: boolean;
   /** Leads: the pipeline of people interested in the clinic, and their WhatsApp chat. */
   leads: boolean;
@@ -199,6 +199,7 @@ export const PERMISSION_MATRIX: { group: string; rows: { label: string; level: (
         label: "Informes de laboratorio: crear, validar y corregir",
         level: (r) => (can(r).labReports ? (can(r).schedule === "all" ? "full" : "own") : "read"),
       },
+      { label: "Presupuestos de laboratorio", level: () => "full" },
       { label: "Cobrar en recepción y cargar la tasa BCV del día", level: (r) => (can(r).collectPayments ? "full" : "none") },
       {
         label: "Calendarios de reserva: horarios, servicios y enlaces",
@@ -212,6 +213,7 @@ export const PERMISSION_MATRIX: { group: string; rows: { label: string; level: (
       { label: "Leads: seguimiento y chat de WhatsApp", level: (r) => (can(r).leads ? "full" : "none") },
       { label: "Campañas: inversión publicitaria y resultados", level: (r) => (can(r).campaigns ? "full" : "none") },
       { label: "Contabilidad: tarifas, tasas BCV, gastos y anular cobros", level: (r) => (can(r).accounting ? "full" : "none") },
+      { label: "Laboratorio: precios y promociones", level: (r) => (can(r).accounting ? "full" : "none") },
       { label: "Gestión del centro", level: (r) => (can(r).management ? "full" : "none") },
       { label: "Miembros y permisos", level: (r) => (can(r).members ? "full" : "none") },
     ],

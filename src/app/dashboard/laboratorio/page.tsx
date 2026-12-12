@@ -18,6 +18,7 @@ import { SIGNATURE_BUCKET } from "@/lib/lab/signature";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { saveLabSettings } from "./actions";
 import { SignatureForm } from "./signature-form";
+import { LabTabs } from "./tabs";
 
 export const metadata: Metadata = { title: "Laboratorio" };
 
@@ -62,6 +63,7 @@ export default async function LabPage({ searchParams }: PageProps<"/dashboard/la
           )
         }
       />
+      <LabTabs active="informes" />
 
       <Suspense
         fallback={

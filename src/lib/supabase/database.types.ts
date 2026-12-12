@@ -888,6 +888,105 @@ export type Database = {
           },
         ]
       }
+      lab_prices: {
+        Row: {
+          clinic_id: string
+          item: string
+          kind: string
+          price_usd: number
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          clinic_id?: string
+          item: string
+          kind: string
+          price_usd: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          clinic_id?: string
+          item?: string
+          kind?: string
+          price_usd?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lab_prices_clinic_id_fkey"
+            columns: ["clinic_id"]
+            isOneToOne: false
+            referencedRelation: "clinics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lab_prices_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      lab_promotions: {
+        Row: {
+          active: boolean
+          clinic_id: string
+          created_at: string
+          created_by: string | null
+          description: string | null
+          ends_on: string | null
+          id: string
+          items: Json
+          name: string
+          price_usd: number | null
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          clinic_id?: string
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          ends_on?: string | null
+          id?: string
+          items: Json
+          name: string
+          price_usd?: number | null
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          clinic_id?: string
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          ends_on?: string | null
+          id?: string
+          items?: Json
+          name?: string
+          price_usd?: number | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lab_promotions_clinic_id_fkey"
+            columns: ["clinic_id"]
+            isOneToOne: false
+            referencedRelation: "clinics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lab_promotions_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       lab_report_deliveries: {
         Row: {
           clinic_id: string
@@ -1863,6 +1962,7 @@ export type Database = {
         }
         Returns: string
       }
+      lab_items_valid: { Args: { items: Json }; Returns: boolean }
       lead_receive_message: {
         Args: {
           clinic: string
@@ -2104,6 +2204,7 @@ export type Database = {
       }
       sees_all_schedule: { Args: never; Returns: boolean }
       sees_patient: { Args: { patient: string }; Returns: boolean }
+      set_lab_prices: { Args: { changes: Json }; Returns: number }
       set_exchange_rate: {
         Args: { bs_per_usd: number; rate_day: string }
         Returns: undefined
