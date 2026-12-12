@@ -110,12 +110,15 @@ export async function automaticSend(report: LabReport): Promise<AutoSend> {
 
 /**
  * The PDF of a report: as members download it, or locked with `password`
- * for WhatsApp. A validated report carries the signer's signature image.
+ * for WhatsApp. A validated report carries the signer's signature image,
+ * except the WhatsApp copy: that one says the signed report is picked up at
+ * the clinic.
  */
 export async function reportPdf(report: LabReport, { password }: { password?: string } = {}) {
+  const unsigned = Boolean(password);
   const [{ renderLabReportPdf }, signature] = await Promise.all([
     import("./pdf/render"),
-    report.status === "final" ? signatureFor(report, createAdminClient()) : null,
+    report.status === "final" && !unsigned ? signatureFor(report, createAdminClient()) : null,
   ]);
   return renderLabReportPdf(
     {
@@ -129,6 +132,7 @@ export async function reportPdf(report: LabReport, { password }: { password?: st
       finalizedAt: report.finalizedAt,
       generatedAt: new Date().toISOString(),
       signature,
+      unsigned,
     },
     { password },
   );

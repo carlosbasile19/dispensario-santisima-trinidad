@@ -9,7 +9,7 @@
 import { Document, Image, Page, Path, Rect, Circle, StyleSheet, Svg, Text, View } from "@react-pdf/renderer";
 
 import { CATEGORY } from "../catalog";
-import { LAB_DISCLAIMER, LAB_INFO } from "../config";
+import { LAB_DISCLAIMER, LAB_INFO, LAB_UNSIGNED_NOTICE } from "../config";
 import { clockTime, dayLong, documentOf, fullName, sexLabel, stampLong } from "../format";
 import { FLAG_INFO, flagFor, formatAge, rangeBar, referenceLines, type PatientFacts } from "../reference";
 import { PATIENT_TYPE_LABEL, groupRows, printedSections, reportNumber, tally } from "../report";
@@ -146,6 +146,9 @@ const s = StyleSheet.create({
   end: { marginTop: 22, flexDirection: "row", alignItems: "center" },
   endLine: { flexGrow: 1, height: 0.6, backgroundColor: C.line },
   endText: { fontSize: 6.6, letterSpacing: 1.6, color: C.stone, marginHorizontal: 8, fontWeight: 600 },
+  // Where the signature image would be, on the copy sent by WhatsApp.
+  unsigned: { width: "100%", marginBottom: 8, borderRadius: 6, backgroundColor: C.cream, paddingVertical: 6, paddingHorizontal: 9 },
+  unsignedText: { fontSize: 7.6, color: C.ink, textAlign: "center", lineHeight: 1.35 },
   disclaimer: { marginTop: 8, fontSize: 6.8, color: C.stone, textAlign: "center", lineHeight: 1.35 },
 
   // Footer
@@ -168,6 +171,8 @@ export type PdfReport = {
   generatedAt: string;
   /** The signer's handwritten signature, drawn over the line of a validated report. */
   signature?: SignatureImage | null;
+  /** The copy sent by WhatsApp: no signature image, and a note that the signed report is picked up at the clinic. */
+  unsigned?: boolean;
 };
 
 export type PdfAssets = { markWhite: Buffer; markNavy: Buffer };
@@ -524,9 +529,14 @@ export function LabReportDocument({ report, assets, lock }: { report: PdfReport;
             </View>
             {signer ? (
               <View style={s.signRight}>
-                {!draft && report.signature ? (
+                {!draft && !report.unsigned && report.signature ? (
                   // eslint-disable-next-line jsx-a11y/alt-text -- react-pdf's Image has no alt
                   <Image src={{ data: report.signature.data, format: report.signature.format }} style={s.signImage} />
+                ) : null}
+                {!draft && report.unsigned ? (
+                  <View style={s.unsigned}>
+                    <Text style={s.unsignedText}>{LAB_UNSIGNED_NOTICE}</Text>
+                  </View>
                 ) : null}
                 <View style={s.signLine} />
                 <Text style={s.signName}>{signer.name}</Text>

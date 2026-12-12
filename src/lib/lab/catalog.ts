@@ -124,8 +124,8 @@ num("quimica", "urea", "Urea", "mg/dL", [range(10, 40)], { plausible: [1, 500] }
 num("quimica", "creatinina", "Creatinina", "mg/dL", [range(0.5, 1.5)], { plausible: [0.1, 30] });
 num("quimica", "colesterol_total", "Colesterol total", "mg/dL", [upTo(220)], { plausible: [30, 1000] });
 num("quimica", "hdl", "HDL-colesterol", "mg/dL", bySex([27, 78], [33, 98]), { plausible: [5, 200] });
-num("quimica", "ldl", "LDL-colesterol", "mg/dL", [range(66, 178)], { derive: "ldl", decimals: 0, plausible: [0, 900] });
-num("quimica", "vldl", "VLDL-colesterol", "mg/dL", [range(5, 40)], { derive: "vldl", decimals: 0 });
+num("quimica", "ldl", "LDL-colesterol", "mg/dL", [range(66, 178)], { derive: "ldl", decimals: 1, plausible: [0, 900] });
+num("quimica", "vldl", "VLDL-colesterol", "mg/dL", [range(5, 40)], { derive: "vldl", decimals: 1 });
 num("quimica", "trigliceridos", "Triglicéridos", "mg/dL", [range(40, 165)], { plausible: [10, 5000] });
 num("quimica", "acido_urico", "Ácido úrico", "mg/dL", bySex([3.7, 7], [2.5, 6]), { plausible: [0.5, 25] });
 num("quimica", "indice_ct_hdl", "Riesgo colesterol total / HDL", "", null, {
