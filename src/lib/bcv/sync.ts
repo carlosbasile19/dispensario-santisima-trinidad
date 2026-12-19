@@ -12,15 +12,19 @@ import { readBcv, readDolarApiHistory, type OfficialRate } from "./sources";
 //
 // The BCV publishes each afternoon the rate of its next business day (the
 // "fecha valor"): Monday's on Friday, and after a holiday the day after it.
-// Weekends and holidays have no rate of their own; they use the rate of the
-// last fecha valor before them. So the rate of any day D is the one with the
-// latest fecha valor on or before D.
+// Weekends and holidays have no rate of their own; officially they use the
+// rate of the last fecha valor before them. The clinic charges them at the
+// highest rate it knows instead: that one, or a later fecha valor the BCV has
+// already published when it is higher (on a Saturday, Monday's rate, out
+// since Friday afternoon). A business day keeps its own fecha valor: its
+// payments are already at that rate, and changing a day's rate recalculates
+// every payment of the day.
 //
 // Each run reads the BCV (or the DolarAPI mirror when the BCV fails) and
 // records, through record_official_rate():
 //   · the newest fecha valor it finds (often tomorrow's), for that day;
 //   · today, and tomorrow when tomorrow is a Saturday or Sunday, with the
-//     rate that applies to them.
+//     rate they use.
 // The database never replaces a rate a member typed and never lets the
 // mirror overwrite the BCV's own figure. Runs are idempotent.
 
@@ -94,10 +98,26 @@ export async function syncBcvRates(deps: SyncDeps = {}): Promise<SyncReport> {
   const tomorrow = addDays(today, 1);
   if (isWeekend(tomorrow)) targets.push(tomorrow);
 
+  /** The official rate of a day: the latest fecha valor on or before it. */
   const rateFor = (day: string) => {
     let best: OfficialRate | null = null;
     for (const official of known.values()) {
       if (official.day <= day && official.day >= addDays(day, -MAX_CARRY_DAYS) && (!best || official.day > best.day)) best = official;
+    }
+    return best;
+  };
+
+  /**
+   * The rate the clinic uses on a day. A day without its own fecha valor
+   * takes the highest of the one it carries and any later one already
+   * published; on a tie, the one it carries.
+   */
+  const rateToUse = (day: string) => {
+    const carried = rateFor(day);
+    if (!carried || carried.day === day) return carried;
+    let best = carried;
+    for (const official of known.values()) {
+      if (official.day > day && official.day <= addDays(day, MAX_CARRY_DAYS) && official.rate > best.rate) best = official;
     }
     return best;
   };
@@ -133,7 +153,7 @@ export async function syncBcvRates(deps: SyncDeps = {}): Promise<SyncReport> {
 
   const plan = new Map<string, OfficialRate>([[published.day, published]]);
   for (const day of targets) {
-    const official = rateFor(day);
+    const official = rateToUse(day);
     if (official) plan.set(day, official);
     else report.errors.push(`No official rate found for ${day}.`);
   }
