@@ -1,7 +1,7 @@
 // Results the laboratory computes from others, as the clinic's spreadsheets
-// did (Hb estimated from the Hto, CHCM = Hb × 100 / Hto, LDL by Friedewald,
-// bilirrubina indirecta = total − directa…). A computed row stays editable:
-// the bioanalyst can unlock it and type another value.
+// did (Hb, VCM and HCM estimated from the Hto, CHCM = Hb × 100 / Hto, LDL by
+// Friedewald, bilirrubina indirecta = total − directa…). A computed row stays
+// editable: the bioanalyst can unlock it and type another value.
 
 import { formatNumber, parseResult } from "./numbers";
 import type { FormulaKey, ReportSection } from "./types";
@@ -23,8 +23,30 @@ export const FORMULAS: Record<FormulaKey, Formula> = {
   // Hto 38 prints Hb 12,2 and CHCM 32,0 (not the 32,1 of 12,2 / 38).
   hemoglobina: { needs: ["hematocrito"], label: "Estimada con el Hto: Hto × 0,315 + 0,2", compute: (v) => estimate(v("hematocrito")) },
   chcm: { needs: ["hemoglobina", "hematocrito"], label: "Hb × 100 / Hto", compute: (v) => scale(ratio(v("hemoglobina"), v("hematocrito")), 100) },
-  vcm: { needs: ["hematocrito", "globulos_rojos"], label: "Hto × 10 / glóbulos rojos", compute: (v) => scale(ratio(v("hematocrito"), v("globulos_rojos")), 10) },
-  hcm: { needs: ["hemoglobina", "globulos_rojos"], label: "Hb × 10 / glóbulos rojos", compute: (v) => scale(ratio(v("hemoglobina"), v("globulos_rojos")), 10) },
+  // With a counted red cell figure (millones/mm³) the textbook index; without
+  // one, the clinic's sheet ("Proyecto Boleta", hoja hem): Hto 38 → 86,8 · 26,8.
+  vcm: {
+    needs: ["hematocrito"],
+    label: "Como la hoja: Hto / (Hto × 110.000 + 355.000) × 10⁷ + 3 · con glóbulos rojos contados: Hto × 10 / GR",
+    compute: (v) => {
+      const hto = v("hematocrito");
+      const counted = v("globulos_rojos");
+      if (counted !== null) return scale(ratio(hto, counted), 10);
+      const cells = estimatedRedCells(hto);
+      return hto !== null && cells !== null ? (hto / cells) * 1e7 + 3 : null;
+    },
+  },
+  hcm: {
+    needs: ["hemoglobina", "hematocrito"],
+    label: "Como la hoja: Hb / (Hto × 110.000 + 355.000) × 10⁷ · con glóbulos rojos contados: Hb × 10 / GR",
+    compute: (v) => {
+      const hb = v("hemoglobina");
+      const counted = v("globulos_rojos");
+      if (counted !== null) return scale(ratio(hb, counted), 10);
+      const cells = estimatedRedCells(v("hematocrito"));
+      return hb !== null && cells !== null ? (hb / cells) * 1e7 : null;
+    },
+  },
   katz: {
     needs: ["vsg_1", "vsg_2"],
     label: "(VSG 1.ª h + VSG 2.ª h / 2) / 2",
@@ -115,6 +137,11 @@ function difference(a: number | null, b: number | null) {
 
 function estimate(hematocrit: number | null) {
   return hematocrit === null ? null : hematocrit * 0.315 + 0.2;
+}
+
+/** The sheet's red cell count (per mm³) when none was counted: Hto × 100.000 + 10 % + 355.000. */
+function estimatedRedCells(hematocrit: number | null) {
+  return hematocrit === null || hematocrit <= 0 ? null : hematocrit * 110000 + 355000;
 }
 
 /** Computed results feeding others (Hb → CHCM) chain at most this deep. */
