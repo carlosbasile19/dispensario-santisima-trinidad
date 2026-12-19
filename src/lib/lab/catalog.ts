@@ -86,9 +86,9 @@ function qual(category: CategoryKey, key: string, label: string, extra: Extra = 
 num("hematologia", "hemoglobina", "Hemoglobina", "g/dL", bySex([12, 17], [11, 15]), { derive: "hemoglobina", decimals: 1, plausible: [1, 25], keywords: "hb" });
 num("hematologia", "hematocrito", "Hematocrito", "%", bySex([40, 52], [35, 47]), { plausible: [5, 75], keywords: "hto" });
 num("hematologia", "globulos_rojos", "Glóbulos rojos", "millones/mm³", null, { plausible: [0.5, 9], keywords: "eritrocitos hematies gr" });
-// VCM and HCM are typed (the editor offers to compute them when the red cell count was measured).
-num("hematologia", "vcm", "VCM", "fL", [range(82, 92)], { decimals: 1, plausible: [40, 160], keywords: "volumen corpuscular medio" });
-num("hematologia", "hcm", "HCM", "pg", [range(25, 31)], { decimals: 1, plausible: [10, 50], keywords: "hemoglobina corpuscular media" });
+// VCM and HCM use the red cell count when it was counted, otherwise the sheet's estimate from the Hto.
+num("hematologia", "vcm", "VCM", "fL", [range(82, 92)], { derive: "vcm", decimals: 1, plausible: [40, 160], keywords: "volumen corpuscular medio" });
+num("hematologia", "hcm", "HCM", "pg", [range(25, 31)], { derive: "hcm", decimals: 1, plausible: [10, 50], keywords: "hemoglobina corpuscular media" });
 num("hematologia", "chcm", "CHCM", "g/dL", [range(30, 36)], { derive: "chcm", decimals: 1, plausible: [20, 45], keywords: "concentracion" });
 num("hematologia", "plaquetas", "Plaquetas", "/mm³", [range(145000, 450000)], { plausible: [1000, 2000000] });
 num("hematologia", "leucocitos", "Leucocitos", "/mm³", [range(5000, 10000)], { plausible: [100, 200000], keywords: "glóbulos blancos gb" });
