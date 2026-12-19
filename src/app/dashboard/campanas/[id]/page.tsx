@@ -7,7 +7,7 @@ import { FormLink } from "@/components/crm/form-link";
 import { ActionForm, SubmitButton } from "@/components/crm/forms";
 import { Icon } from "@/components/crm/icons";
 import { Modal } from "@/components/crm/modal";
-import { Badge, Card, CardHeader, EmptyState, NoAccess, PageHeader, RowsSkeleton, Skeleton, StatGrid, td, th } from "@/components/crm/ui";
+import { Badge, Card, CardHeader, EmptyState, NoAccess, PLATFORM_ONLY_NOTE, PageHeader, RowsSkeleton, Skeleton, StatGrid, td, th } from "@/components/crm/ui";
 import { campaignReport, costPer } from "@/lib/crm/campaigns";
 import { AREA_LABEL, clinicNow, clinicToday, formatDay, isUuid } from "@/lib/crm/clinic";
 import { ago, CAMPAIGN_STATUS_INFO, leadName, percent, SOURCE_INFO, STAGE_INFO, type CampaignStatus, type LeadSource, type LeadStage } from "@/lib/crm/leads";
@@ -25,7 +25,7 @@ type Params = PageProps<"/dashboard/campanas/[id]">["params"];
 // the leads it brought (after HubSpot's campaign page).
 export default async function CampaignPage({ params }: PageProps<"/dashboard/campanas/[id]">) {
   const viewer = await getViewer();
-  if (!viewer.permissions.campaigns) return <NoAccess role={viewer.role} section="Campañas" />;
+  if (!viewer.permissions.campaigns) return <NoAccess role={viewer.role} section="Campañas" note={PLATFORM_ONLY_NOTE} />;
   return (
     <Suspense
       fallback={

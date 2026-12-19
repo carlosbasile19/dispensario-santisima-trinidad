@@ -191,7 +191,7 @@ export function Avatar({
 }
 
 /** Full-page state for a section the current role cannot open. */
-export function NoAccess({ role, section }: { role: Role; section: string }) {
+export function NoAccess({ role, section, note }: { role: Role; section: string; /** Why, when it is not the role. */ note?: string }) {
   return (
     <div className="mx-auto flex max-w-md flex-col items-center py-24 text-center">
       <span className="grid size-12 place-items-center rounded-full bg-sand text-stone">
@@ -199,8 +199,12 @@ export function NoAccess({ role, section }: { role: Role; section: string }) {
       </span>
       <h1 className="mt-5 font-serif text-3xl">Sin acceso a {section}</h1>
       <p className="mt-3 text-[15px] text-muted">
-        Tu perfil de {ROLE_INFO[role].label.toLowerCase()} no incluye esta sección. Si la necesitas, pídele
-        acceso a un administrador.
+        {note ?? (
+          <>
+            Tu perfil de {ROLE_INFO[role].label.toLowerCase()} no incluye esta sección. Si la necesitas, pídele
+            acceso a un administrador.
+          </>
+        )}
       </p>
       <Link href="/dashboard" className="mt-6 text-sm font-medium text-teal hover:text-navy">
         Volver al inicio
@@ -208,6 +212,9 @@ export function NoAccess({ role, section }: { role: Role; section: string }) {
     </div>
   );
 }
+
+/** Why a member who is not a platform administrator cannot open Leads or Campañas (PLATFORM_ONLY). */
+export const PLATFORM_ONLY_NOTE = "Por ahora, esta sección es solo para los administradores de la plataforma.";
 
 /** Full-page state for a section the clinic does not have switched on. */
 export function FeatureOff({ section }: { section: string }) {

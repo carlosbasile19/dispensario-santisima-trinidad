@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { FormLink } from "@/components/crm/form-link";
 import { Icon } from "@/components/crm/icons";
 import { Modal } from "@/components/crm/modal";
-import { Badge, Card, CardHeader, EmptyState, NoAccess, PageHeader, StatGrid, StatGridSkeleton, td, th } from "@/components/crm/ui";
+import { Badge, Card, CardHeader, EmptyState, NoAccess, PLATFORM_ONLY_NOTE, PageHeader, StatGrid, StatGridSkeleton, td, th } from "@/components/crm/ui";
 import { campaignReport, costPer, isPeriodKey, periodRange, PERIODS, type CampaignReport, type PeriodKey } from "@/lib/crm/campaigns";
 import { clinicToday, formatDay, param } from "@/lib/crm/clinic";
 import { CAMPAIGN_STATUS_INFO, percent, SOURCE_INFO } from "@/lib/crm/leads";
@@ -26,7 +26,7 @@ const STAT_LABELS = ["Inversión", "Leads", "Costo por lead", "Pacientes nuevos"
 // arrived; spend in the days it was logged.
 export default async function CampaignsPage({ searchParams }: PageProps<"/dashboard/campanas">) {
   const viewer = await getViewer();
-  if (!viewer.permissions.campaigns) return <NoAccess role={viewer.role} section="Campañas" />;
+  if (!viewer.permissions.campaigns) return <NoAccess role={viewer.role} section="Campañas" note={PLATFORM_ONLY_NOTE} />;
 
   return (
     <div className="flex flex-col gap-6">

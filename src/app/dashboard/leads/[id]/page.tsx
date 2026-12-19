@@ -6,7 +6,7 @@ import { Suspense, type ReactNode } from "react";
 import { ActionForm, SubmitButton } from "@/components/crm/forms";
 import { Icon, type IconName } from "@/components/crm/icons";
 import { Modal } from "@/components/crm/modal";
-import { Badge, Card, CardHeader, NoAccess, PageHeader, RowsSkeleton, Skeleton } from "@/components/crm/ui";
+import { Badge, Card, CardHeader, NoAccess, PLATFORM_ONLY_NOTE, PageHeader, RowsSkeleton, Skeleton } from "@/components/crm/ui";
 import { formatPhone } from "@/lib/booking/phone";
 import { AREA_LABEL, clinicNow, clinicToday, formatDay, formatTime, isUuid, localDay, patientName } from "@/lib/crm/clinic";
 import { ago, leadName, SOURCE_INFO, STAGE_INFO, windowOpen, type LeadSource, type LeadStage } from "@/lib/crm/leads";
@@ -28,7 +28,7 @@ type Params = PageProps<"/dashboard/leads/[id]">["params"];
 // the details on the side. "Convertir en paciente" registers them as a patient.
 export default async function LeadPage({ params }: PageProps<"/dashboard/leads/[id]">) {
   const viewer = await getViewer();
-  if (!viewer.permissions.leads) return <NoAccess role={viewer.role} section="Leads" />;
+  if (!viewer.permissions.leads) return <NoAccess role={viewer.role} section="Leads" note={PLATFORM_ONLY_NOTE} />;
   return (
     <Suspense fallback={<LeadSkeleton />}>
       <Lead params={params} viewer={viewer} />

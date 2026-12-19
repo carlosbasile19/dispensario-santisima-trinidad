@@ -3,7 +3,7 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { getCurrentProfile, requireUser, type ClinicContext } from "@/lib/auth";
 import type { Feature } from "./features";
-import { can, isRole, type Permissions, type Role } from "./roles";
+import { isRole, permissionsFor, type Permissions, type Role } from "./roles";
 
 export type Viewer = {
   /** The member's profile id (the auth user id). */
@@ -42,13 +42,15 @@ export const getViewer = cache(async (): Promise<Viewer> => {
 
   // "Dra. Lucía Méndez" is greeted as "Lucía".
   const firstName = name.replace(/^(Dr|Dra|Lcda|Lcdo|Lic)\.\s+/i, "").split(" ")[0];
+  const isPlatformAdmin = profile?.isPlatformAdmin === true;
   return {
     id: user.id,
     role,
     clinic,
-    isPlatformAdmin: profile?.isPlatformAdmin === true,
+    isPlatformAdmin,
     has: (feature) => clinic.features.includes(feature),
-    permissions: can(role),
+    // Crecimiento (Leads, Campañas) only for the platform administrators: see PLATFORM_ONLY.
+    permissions: permissionsFor(role, isPlatformAdmin),
     name,
     firstName,
     email,

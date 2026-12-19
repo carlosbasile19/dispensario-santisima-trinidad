@@ -7,7 +7,7 @@ import { Icon } from "@/components/crm/icons";
 import { Modal } from "@/components/crm/modal";
 import { SearchForm } from "@/components/crm/search-form";
 import { Select } from "@/components/crm/select";
-import { Badge, Card, EmptyState, NoAccess, PageHeader, RowsSkeleton, StatGrid, StatGridSkeleton, td, th } from "@/components/crm/ui";
+import { Badge, Card, EmptyState, NoAccess, PLATFORM_ONLY_NOTE, PageHeader, RowsSkeleton, StatGrid, StatGridSkeleton, td, th } from "@/components/crm/ui";
 import { formatPhone } from "@/lib/booking/phone";
 import { AREA_LABEL, clinicNow, clinicToday, formatDay, param } from "@/lib/crm/clinic";
 import { ago, isLeadSource, isLeadStage, LEAD_SOURCES, LEAD_STAGES, leadName, percent, SOURCE_INFO, STAGE_INFO, type LeadSource } from "@/lib/crm/leads";
@@ -29,7 +29,7 @@ const STAT_LABELS = ["Nuevos esta semana", "Sin contactar", "Seguimientos para h
 // Front desk and administrators.
 export default async function LeadsPage({ searchParams }: PageProps<"/dashboard/leads">) {
   const viewer = await getViewer();
-  if (!viewer.permissions.leads) return <NoAccess role={viewer.role} section="Leads" />;
+  if (!viewer.permissions.leads) return <NoAccess role={viewer.role} section="Leads" note={PLATFORM_ONLY_NOTE} />;
 
   return (
     <div className="flex flex-col gap-6">

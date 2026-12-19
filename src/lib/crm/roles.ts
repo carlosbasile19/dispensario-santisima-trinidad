@@ -129,6 +129,20 @@ export const ROLE_INFO: Record<
 
 export const can = (role: Role) => ROLE_INFO[role].permissions;
 
+/**
+ * Sections that, for now, only the platform administrators open, whatever
+ * their role in the clinic: Crecimiento (Leads and Campañas). Every other
+ * member, administrators included, neither sees nor opens them.
+ */
+export const PLATFORM_ONLY = ["leads", "campaigns"] as const satisfies readonly (keyof Permissions)[];
+
+/** What a member can do: their role's permissions, less the platform-only sections unless they run the platform. */
+export function permissionsFor(role: Role, platformAdmin: boolean): Permissions {
+  const permissions = { ...can(role) };
+  if (!platformAdmin) for (const key of PLATFORM_ONLY) permissions[key] = false;
+  return permissions;
+}
+
 /** Icon of each role in the role pickers. */
 export const ROLE_ICON: Record<Role, IconName> = {
   doctor: "stethoscope",
@@ -141,7 +155,7 @@ export const ROLE_ICON: Record<Role, IconName> = {
 export const roleOptions = () =>
   ROLES.map((role) => ({ value: role, label: ROLE_INFO[role].label, description: ROLE_INFO[role].description, icon: ROLE_ICON[role] }));
 
-export type NavIcon = "home" | "calendar" | "slots" | "patients" | "flask" | "ledger" | "building" | "chat" | "team" | "key" | "funnel" | "megaphone" | "globe";
+export type NavIcon = "home" | "calendar" | "slots" | "patients" | "flask" | "ledger" | "building" | "chat" | "team" | "key" | "funnel" | "megaphone" | "globe" | "tag";
 export type NavItem = { href: string; label: string; icon: NavIcon };
 export type NavGroup = { title: string; items: NavItem[] };
 
@@ -150,7 +164,7 @@ export type NavGroup = { title: string; items: NavItem[] };
  * belong to a feature the clinic has switched off, are not listed at all.
  */
 export function navFor(role: Role, features: readonly Feature[], platformAdmin = false): NavGroup[] {
-  const p = can(role);
+  const p = permissionsFor(role, platformAdmin);
   const on = (feature: Feature) => features.includes(feature);
   const clinic: NavItem[] = [
     { href: "/dashboard", label: "Inicio", icon: "home" },
@@ -158,7 +172,11 @@ export function navFor(role: Role, features: readonly Feature[], platformAdmin =
   ];
   if (on("booking")) clinic.push({ href: "/dashboard/calendarios", label: p.schedule === "own" ? "Mi calendario" : "Calendarios", icon: "slots" });
   clinic.push({ href: "/dashboard/pacientes", label: "Pacientes", icon: "patients" });
-  if (on("lab")) clinic.push({ href: "/dashboard/laboratorio", label: "Laboratorio", icon: "flask" });
+  if (on("lab")) {
+    clinic.push({ href: "/dashboard/laboratorio", label: "Laboratorio", icon: "flask" });
+    // Every member prepares quotes: the front desk tells patients what their exams cost.
+    clinic.push({ href: "/dashboard/laboratorio/presupuesto", label: "Presupuesto", icon: "tag" });
+  }
   const groups: NavGroup[] = [{ title: "Clínica", items: clinic }];
 
   const growth: NavItem[] = [];
@@ -175,6 +193,20 @@ export function navFor(role: Role, features: readonly Feature[], platformAdmin =
   if (platformAdmin) account.push({ href: "/plataforma", label: "Plataforma", icon: "globe" });
   groups.push({ title: "Cuenta", items: account });
   return groups;
+}
+
+/**
+ * The link of the section a page belongs to: the longest href that is the
+ * path or one of its parents, so Presupuesto, not Laboratorio, is lit on
+ * /dashboard/laboratorio/presupuesto. Inicio is lit only on itself.
+ */
+export function activeNavHref(items: readonly NavItem[], pathname: string): string | undefined {
+  let active: string | undefined;
+  for (const { href } of items) {
+    const within = href === "/dashboard" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
+    if (within && (!active || href.length > active.length)) active = href;
+  }
+  return active;
 }
 
 type Level = "full" | "own" | "read" | "none";
@@ -210,8 +242,7 @@ export const PERMISSION_MATRIX: { group: string; rows: { label: string; level: (
   {
     group: "Administración",
     rows: [
-      { label: "Leads: seguimiento y chat de WhatsApp", level: (r) => (can(r).leads ? "full" : "none") },
-      { label: "Campañas: inversión publicitaria y resultados", level: (r) => (can(r).campaigns ? "full" : "none") },
+      { label: "Leads y Campañas (solo administradores de la plataforma)", level: (r) => (permissionsFor(r, false).leads ? "full" : "none") },
       { label: "Contabilidad: tarifas, tasas BCV, gastos y anular cobros", level: (r) => (can(r).accounting ? "full" : "none") },
       { label: "Laboratorio: precios y promociones", level: (r) => (can(r).accounting ? "full" : "none") },
       { label: "Gestión del centro", level: (r) => (can(r).management ? "full" : "none") },
