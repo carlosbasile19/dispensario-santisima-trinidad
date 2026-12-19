@@ -82,7 +82,8 @@ function qual(category: CategoryKey, key: string, label: string, extra: Extra = 
 
 // Hematología ----------------------------------------------------------------------
 
-num("hematologia", "hemoglobina", "Hemoglobina", "g/dL", bySex([12, 17], [11, 15]), { plausible: [1, 25], keywords: "hb" });
+// The clinic measures the hematocrit and estimates Hb from it, as its sheet did; a measured Hb is typed over it.
+num("hematologia", "hemoglobina", "Hemoglobina", "g/dL", bySex([12, 17], [11, 15]), { derive: "hemoglobina", decimals: 1, plausible: [1, 25], keywords: "hb" });
 num("hematologia", "hematocrito", "Hematocrito", "%", bySex([40, 52], [35, 47]), { plausible: [5, 75], keywords: "hto" });
 num("hematologia", "globulos_rojos", "Glóbulos rojos", "millones/mm³", null, { plausible: [0.5, 9], keywords: "eritrocitos hematies gr" });
 // VCM and HCM are typed (the editor offers to compute them when the red cell count was measured).

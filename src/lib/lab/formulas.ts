@@ -1,7 +1,7 @@
 // Results the laboratory computes from others, as the clinic's spreadsheets
-// did (CHCM = Hb × 100 / Hto, LDL by Friedewald, bilirrubina indirecta =
-// total − directa…). A computed row stays editable: the bioanalyst can unlock
-// it and type another value.
+// did (Hb estimated from the Hto, CHCM = Hb × 100 / Hto, LDL by Friedewald,
+// bilirrubina indirecta = total − directa…). A computed row stays editable:
+// the bioanalyst can unlock it and type another value.
 
 import { formatNumber, parseResult } from "./numbers";
 import type { FormulaKey, ReportSection } from "./types";
@@ -19,6 +19,9 @@ type Formula = {
 const ratio = (a: number | null, b: number | null) => (a !== null && b !== null && b !== 0 ? a / b : null);
 
 export const FORMULAS: Record<FormulaKey, Formula> = {
+  // The clinic's estimate. Its sheet feeds the unrounded figure to CHCM, so
+  // Hto 38 prints Hb 12,2 and CHCM 32,0 (not the 32,1 of 12,2 / 38).
+  hemoglobina: { needs: ["hematocrito"], label: "Estimada con el Hto: Hto × 0,315 + 0,2", compute: (v) => estimate(v("hematocrito")) },
   chcm: { needs: ["hemoglobina", "hematocrito"], label: "Hb × 100 / Hto", compute: (v) => scale(ratio(v("hemoglobina"), v("hematocrito")), 100) },
   vcm: { needs: ["hematocrito", "globulos_rojos"], label: "Hto × 10 / glóbulos rojos", compute: (v) => scale(ratio(v("hematocrito"), v("globulos_rojos")), 10) },
   hcm: { needs: ["hemoglobina", "globulos_rojos"], label: "Hb × 10 / glóbulos rojos", compute: (v) => scale(ratio(v("hemoglobina"), v("globulos_rojos")), 10) },
@@ -110,6 +113,13 @@ function difference(a: number | null, b: number | null) {
   return Math.max(0, a - b);
 }
 
+function estimate(hematocrit: number | null) {
+  return hematocrit === null ? null : hematocrit * 0.315 + 0.2;
+}
+
+/** Computed results feeding others (Hb → CHCM) chain at most this deep. */
+const CHAIN_DEPTH = 3;
+
 /**
  * Fills in every computed row from the typed results. Rows whose formula
  * lacks a result are left empty. Answers new sections only when something
@@ -125,13 +135,19 @@ export function applyFormulas(sections: ReportSection[]): ReportSection[] {
   const computed = new Map<string, number | null>();
   const values: Values = (key) => (typed.has(key) ? (typed.get(key) ?? null) : (computed.get(key) ?? null));
 
+  // Unrounded, so a computed result feeds the next formula as the sheets did,
+  // and in passes, so it does not matter which row comes first in the report.
+  const derived = sections.flatMap((section) => section.rows.filter((row) => row.derive && row.test));
+  for (let pass = 0; pass < CHAIN_DEPTH; pass++) {
+    for (const row of derived) computed.set(row.test as string, FORMULAS[row.derive as FormulaKey].compute(values));
+  }
+
   let changed = false;
   const next = sections.map((section) => {
     let sectionChanged = false;
     const rows = section.rows.map((row) => {
       if (!row.derive) return row;
       const result = FORMULAS[row.derive].compute(values);
-      if (row.test) computed.set(row.test, result);
       const value = result === null || !Number.isFinite(result) ? "" : formatNumber(result, row.decimals ?? 1);
       if (value === row.value) return row;
       sectionChanged = true;
@@ -146,9 +162,9 @@ export function applyFormulas(sections: ReportSection[]): ReportSection[] {
 
 /**
  * The clinic's estimate of hemoglobin from the hematocrit (Hto × 0,315 + 0,2),
- * offered as a suggestion when only the hematocrit was measured.
+ * offered as a suggestion on reports started before Hb was computed.
  */
 export function estimateHemoglobin(hematocrit: string) {
-  const value = parseResult(hematocrit);
-  return value === null ? null : formatNumber(value * 0.315 + 0.2, 1);
+  const value = estimate(parseResult(hematocrit));
+  return value === null ? null : formatNumber(value, 1);
 }
