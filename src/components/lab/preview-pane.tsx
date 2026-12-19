@@ -3,7 +3,7 @@
 import { memo, useDeferredValue, useEffect, useRef, useState } from "react";
 
 import { Icon } from "@/components/crm/icons";
-import { BoletaPages, type BoletaReport } from "./boleta";
+import { BoletaPages, DEFAULT_PAPER, type BoletaReport } from "./boleta";
 
 // The live preview beside the editor: the printed boleta, redrawn as results
 // are typed, or the branded PDF as it was last saved.
@@ -82,7 +82,7 @@ const ScaledSheets = memo(function ScaledSheets({ report }: { report: BoletaRepo
   return (
     <div ref={box} className="overflow-hidden rounded-lg bg-[#e8e5de] p-0" style={{ height: height || undefined }}>
       <div ref={inner} className="flex w-max origin-top-left flex-col gap-3" style={{ transform: `scale(${scale})` }}>
-        <BoletaPages report={report} paper="carta" cover={false} />
+        <BoletaPages report={report} paper={DEFAULT_PAPER} cover={false} />
       </div>
     </div>
   );

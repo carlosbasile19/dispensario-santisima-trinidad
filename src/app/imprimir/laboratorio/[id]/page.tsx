@@ -14,7 +14,8 @@ export const metadata: Metadata = { title: "Imprimir boleta", robots: { index: f
 
 // The printable boleta, outside the platform's frame so nothing but the
 // sheets reaches the printer. ?papel=oficio|carta|a4|media (oficio when
-// absent: the clinic's printer prints on one side only), ?portada=1 to add
+// absent: the whole boleta on one sheet, one side, for the clinic's
+// printer), ?portada=1 to add
 // the cover where the paper allows it. The page sizes itself with @page, so
 // the printer's own margins and headers stay out of the way.
 export default function PrintLabReportPage({ params, searchParams }: PageProps<"/imprimir/laboratorio/[id]">) {

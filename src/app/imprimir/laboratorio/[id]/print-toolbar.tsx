@@ -29,22 +29,21 @@ export function PrintToolbar({
     return `/imprimir/laboratorio/${id}?${query}`;
   };
   const spec = PAPERS[paper];
-  // Steps: the paper, then (with the portada on the back) printing both sides, then folding.
+  // Steps: the paper, then one side (oficio) or both (portada on the back), then cutting or folding.
   const steps: React.ReactNode[] = [
     <>
       Papel {spec.label.toLowerCase()}
       {paper === "oficio" ? " (8,5 × 13 pulgadas)" : ""}, escala 100 % y sin márgenes ni encabezados del navegador.
     </>,
   ];
-  if (paper === "oficio") {
-    steps.push(<>A una sola cara. Si los resultados no caben en una hoja, salen en dos, cada una con los datos del paciente.</>);
+  if (spec.fit) {
+    steps.push(<>A una sola cara. Toda la boleta sale en una hoja, con la letra tan grande como quepa.</>);
+    steps.push(<>Si sobra papel abajo, córtalo por la línea «cortar aquí».</>);
   } else if (spec.perSheet === 2 && cover) {
     steps.push(<>A doble cara, girando por el borde largo: la portada sale detrás de los resultados.</>);
   }
   if (spec.perSheet === 2) {
     steps.push(<>Dobla por las marcas «doblar aquí» con los resultados hacia adentro.</>);
-  } else if (spec.fold) {
-    steps.push(<>Dobla por la mitad, por las marcas de los bordes, con los resultados hacia adentro.</>);
   }
 
   const print = () => {

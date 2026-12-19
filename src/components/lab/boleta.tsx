@@ -5,8 +5,9 @@ import { LAB_INFO } from "@/lib/lab/config";
 import { clockTime, dayShort, documentOf, fullName, stampDay, stampTime } from "@/lib/lab/format";
 import { FLAG_INFO, flagFor, formatAge, referenceLines, type PatientFacts } from "@/lib/lab/reference";
 import { PATIENT_TYPE_LABEL, groupRows, printedSections, reportNumber } from "@/lib/lab/report";
-import type { ReportContent, ReportPatient, ReportRow, ReportSigner } from "@/lib/lab/types";
+import type { ReportContent, ReportPatient, ReportRow, ReportSection, ReportSigner } from "@/lib/lab/types";
 import mark from "../../../public/images/brand/mark.png";
+import { FitSheet } from "./fit-sheet";
 
 // The printed boleta: the clinic's half-sheet result slip, as its Excel
 // templates print it (header, Nº de examen, the patient strip, one table
@@ -14,8 +15,9 @@ import mark from "../../../public/images/brand/mark.png";
 //
 // Oficio, the default, is for the clinic's printer, which prints on one side
 // only: the whole boleta on one oficio sheet (8.5 × 13 in, Venezuela's
-// size), folded in half once printed. A report too long for one sheet goes
-// on a second one, with its own header. Nothing prints on the back.
+// size), from the top down, in type as big as the sheet allows, because many
+// of the patients are elderly. The paper left below it is cut off along the
+// dashed line. Nothing prints on the back.
 //
 // The other papers lay results out in half-sheet panels. Two panels share a
 // Letter or A4 sheet, which is folded in half with the results inside; the
@@ -41,13 +43,15 @@ type PaperSpec = {
   fold: boolean;
   /** Whether the portada can be printed with it. */
   cover: boolean;
+  /** The whole boleta on one sheet, its type sized to fit (FitSheet), instead of fixed panels. */
+  fit: boolean;
 };
 
 export const PAPERS: Record<Paper, PaperSpec> = {
-  oficio: { label: "Oficio", hint: "Una boleta por hoja, a una cara, para doblar", width: "8.5in", height: "13in", panel: 13, perSheet: 1, fold: true, cover: false },
-  carta: { label: "Carta", hint: "Dos boletas por hoja, para doblar", width: "8.5in", height: "11in", panel: 5.5, perSheet: 2, fold: true, cover: true },
-  a4: { label: "A4", hint: "Dos boletas por hoja, para doblar", width: "210mm", height: "297mm", panel: 5.846, perSheet: 2, fold: true, cover: true },
-  media: { label: "Media carta", hint: "Una boleta por hoja", width: "8.5in", height: "5.5in", panel: 5.5, perSheet: 1, fold: false, cover: true },
+  oficio: { label: "Oficio", hint: "Toda la boleta en una hoja, a una cara, con letra grande", width: "8.5in", height: "13in", panel: 13, perSheet: 1, fold: false, cover: false, fit: true },
+  carta: { label: "Carta", hint: "Dos boletas por hoja, para doblar", width: "8.5in", height: "11in", panel: 5.5, perSheet: 2, fold: true, cover: true, fit: false },
+  a4: { label: "A4", hint: "Dos boletas por hoja, para doblar", width: "210mm", height: "297mm", panel: 5.846, perSheet: 2, fold: true, cover: true, fit: false },
+  media: { label: "Media carta", hint: "Una boleta por hoja", width: "8.5in", height: "5.5in", panel: 5.5, perSheet: 1, fold: false, cover: true, fit: false },
 };
 
 export type BoletaReport = {
@@ -94,6 +98,37 @@ const isSentence = (row: ReportRow, facts: PatientFacts) => row.kind === "text" 
 const isPair = (row: ReportRow, facts: PatientFacts) =>
   row.kind !== "number" && !row.unit && !row.method && referenceLines(row, facts).length === 0 && row.value.length <= 26;
 
+/** A section's lines below its title, and whether it is a table (with column heads). */
+function sectionLines(section: ReportSection, facts: PatientFacts) {
+  const groups = groupRows(section.rows);
+  const table = groups.some((g) => g.rows.some((row) => !isPair(row, facts) && !isSentence(row, facts)));
+  const lines: Line[] = [];
+  for (const group of groups) {
+    if (group.title) lines.push({ kind: "group", title: group.title });
+    const pairs = group.rows.length > 1 && group.rows.every((row) => isPair(row, facts));
+    if (pairs) for (let i = 0; i < group.rows.length; i += 2) lines.push({ kind: "pairs", rows: group.rows.slice(i, i + 2) });
+    else for (const row of group.rows) lines.push({ kind: "row", row });
+  }
+  return { table, lines };
+}
+
+/** Every line of the report in one run, for a boleta on one sheet. */
+function boletaLines(content: ReportContent, facts: PatientFacts): Line[] {
+  const out: Line[] = [];
+  for (const section of printedSections(content.sections)) {
+    const { table, lines } = sectionLines(section, facts);
+    out.push({ kind: "title", title: section.title, continued: false });
+    if (table) out.push({ kind: "head" });
+    out.push(...lines);
+    if (section.note.trim()) out.push({ kind: "row", row: noteRow(section.note) });
+  }
+  if (content.notes.trim()) {
+    out.push({ kind: "title", title: "Observaciones", continued: false });
+    out.push({ kind: "row", row: noteRow(content.notes) });
+  }
+  return out;
+}
+
 /** The report's lines, split into panels that fit one boleta of the paper. */
 export function paginate(content: ReportContent, facts: PatientFacts, paper: Paper): Line[][] {
   const capacity = (PAPERS[paper].panel - CHROME) * PX;
@@ -111,16 +146,7 @@ export function paginate(content: ReportContent, facts: PatientFacts, paper: Pap
   };
 
   for (const section of printedSections(content.sections)) {
-    const groups = groupRows(section.rows);
-    const table = groups.some((g) => g.rows.some((row) => !isPair(row, facts) && !isSentence(row, facts)));
-    const lines: Line[] = [];
-    for (const group of groups) {
-      if (group.title) lines.push({ kind: "group", title: group.title });
-      const pairs = group.rows.length > 1 && group.rows.every((row) => isPair(row, facts));
-      if (pairs) for (let i = 0; i < group.rows.length; i += 2) lines.push({ kind: "pairs", rows: group.rows.slice(i, i + 2) });
-      else for (const row of group.rows) lines.push({ kind: "row", row });
-    }
-
+    const { table, lines } = sectionLines(section, facts);
     const opening = HEIGHTS.title + (table ? HEIGHTS.head : 0);
     // A section starts on a new panel unless its title and first lines fit.
     const firstLines = lines.slice(0, 2).reduce((sum, line) => sum + lineHeight(line, facts), 0);
@@ -173,9 +199,15 @@ const noteRow = (text: string): ReportRow => ({
 });
 
 // Pieces of a panel ------------------------------------------------------------------
+//
+// `fluid` is the one-sheet boleta (oficio): its lines are not counted ahead
+// (FitSheet measures them), so text wraps instead of being cut short, the
+// two-column layout may split the results, and each row is underlined faintly
+// so the eye can follow it from the test to its result.
 
-function Box({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return <span className={`flex h-[17px] min-w-0 items-center truncate border border-black/70 px-1.5 text-[9.5px] leading-none ${className}`}>{children}</span>;
+function Box({ children, className = "", fluid = false }: { children: React.ReactNode; className?: string; fluid?: boolean }) {
+  const fit = fluid ? "min-h-[19px] py-[2px] text-[11px] leading-tight break-words" : "h-[17px] truncate text-[9.5px] leading-none";
+  return <span className={`flex min-w-0 items-center border border-black/70 px-1.5 ${fit} ${className}`}>{children}</span>;
 }
 
 function Flag({ row, facts }: { row: ReportRow; facts: PatientFacts }) {
@@ -188,35 +220,57 @@ function Flag({ row, facts }: { row: ReportRow; facts: PatientFacts }) {
   );
 }
 
-function PanelLine({ line, facts }: { line: Line; facts: PatientFacts }) {
+/** The four columns of a results table; in two columns (fluid) the test's name gives the result a little room. */
+const TABLE = "grid-cols-[38%_17%_13%_32%]";
+const TABLE_FLUID = "grid-cols-[38%_17%_13%_32%] group-data-[cols=2]/results:grid-cols-[40%_18%_14%_28%]";
+/** A test and its answer, nothing else. */
+const PLAIN = "grid-cols-[38%_62%]";
+/** Pairs of short answers in two columns: one per line, lined up with the tables. */
+const PAIR_FLUID = "grid-cols-[48%_52%] group-data-[cols=2]/results:grid-cols-[40%_60%]";
+
+function PanelLine({ line, facts, fluid = false }: { line: Line; facts: PatientFacts; fluid?: boolean }) {
+  // In two columns a title, the column heads or a sub-heading never ends a column, and a row is never split.
+  const lead = fluid ? "break-after-avoid break-inside-avoid" : "";
+  const rule = fluid ? "break-inside-avoid border-b border-black/15" : "";
+  const value = fluid ? "font-semibold break-words" : "font-medium";
   if (line.kind === "title") {
     return (
-      <p className="h-[24px] border-b border-black pt-[5px] text-center text-[11px] font-semibold tracking-[0.06em] uppercase">
+      <p className={`${fluid ? "min-h-[24px] pb-[2px]" : "h-[24px]"} border-b border-black pt-[5px] text-center text-[11px] font-semibold tracking-[0.06em] uppercase ${lead}`}>
         {line.title}
         {line.continued && <span className="ml-1 text-[8.5px] font-normal tracking-normal normal-case">(continuación)</span>}
       </p>
     );
   }
   if (line.kind === "head") {
+    // Too narrow in two columns for "Unidad": the units follow the results, which are what matter.
     return (
-      <div className="grid h-[17px] grid-cols-[38%_17%_13%_32%] items-end border-b border-black/60 pb-[2px] text-[8px] tracking-[0.06em] uppercase">
+      <div
+        className={`grid ${fluid ? `min-h-[17px] ${TABLE_FLUID} group-data-[cols=2]/results:tracking-normal` : `h-[17px] ${TABLE}`} items-end border-b border-black/60 pb-[2px] text-[8px] tracking-[0.06em] uppercase ${lead}`}
+      >
         <span>Análisis</span>
-        <span>Resultado</span>
-        <span>Unidad</span>
+        <span className={fluid ? "group-data-[cols=2]/results:col-span-2" : undefined}>Resultado</span>
+        <span className={fluid ? "group-data-[cols=2]/results:hidden" : undefined}>Unidad</span>
         <span>Valor normal</span>
       </div>
     );
   }
   if (line.kind === "group") {
-    return <p className="h-[17px] pt-[5px] text-[8.5px] font-semibold tracking-[0.06em] uppercase">{line.title}:</p>;
+    return <p className={`${fluid ? "min-h-[17px]" : "h-[17px]"} pt-[5px] text-[8.5px] font-semibold tracking-[0.06em] uppercase ${lead}`}>{line.title}:</p>;
   }
   if (line.kind === "pairs") {
     return (
-      <div className="grid h-[15px] grid-cols-2 gap-x-6 text-[9.5px] leading-[15px]">
+      <div
+        className={
+          fluid
+            ? // Underlined per line in one column, per answer in two.
+              "grid min-h-[15px] break-inside-avoid grid-cols-2 gap-x-6 border-black/15 text-[9.5px] leading-[15px] group-data-[cols=1]/results:border-b group-data-[cols=2]/results:grid-cols-1"
+            : "grid h-[15px] grid-cols-2 gap-x-6 text-[9.5px] leading-[15px]"
+        }
+      >
         {line.rows.map((row) => (
-          <div key={row.id} className="grid min-w-0 grid-cols-[48%_52%]">
-            <span className="truncate uppercase">{row.label}</span>
-            <span className="truncate font-medium">
+          <div key={row.id} className={`grid min-w-0 ${fluid ? `${PAIR_FLUID} border-black/15 group-data-[cols=2]/results:border-b` : "grid-cols-[48%_52%]"}`}>
+            <span className={fluid ? "pr-2 break-words uppercase" : "truncate uppercase"}>{row.label}</span>
+            <span className={fluid ? value : "truncate font-medium"}>
               {row.value}
               <Flag row={row} facts={facts} />
             </span>
@@ -229,26 +283,41 @@ function PanelLine({ line, facts }: { line: Line; facts: PatientFacts }) {
   if (!row.label) {
     return <p className="py-[3px] text-[9px] leading-[13px] whitespace-pre-line italic">{row.value}</p>;
   }
+  const reference = referenceLines(row, facts);
+  const label = (
+    <span className={`pr-2 uppercase ${fluid ? "break-words" : ""}`}>
+      {row.label}
+      {row.method && <span className="block text-[8px] leading-[13px] normal-case italic">({row.method})</span>}
+    </span>
+  );
+  // On one sheet an answer with no unit and no normal value starts in the result column and runs to the edge.
+  if (fluid && !row.unit && reference.length === 0) {
+    return (
+      <div className={`grid ${TABLE_FLUID} text-[9.5px] leading-[15px] ${rule}`}>
+        {label}
+        <span className={`col-span-3 ${value}`}>
+          {row.value}
+          <Flag row={row} facts={facts} />
+        </span>
+      </div>
+    );
+  }
   if (isSentence(row, facts)) {
     return (
-      <div className="grid grid-cols-[38%_62%] text-[9.5px] leading-[15px]">
+      <div className={`grid ${PLAIN} text-[9.5px] leading-[15px]`}>
         <span className="uppercase">{row.label}</span>
         <span className="font-medium">{row.value}</span>
       </div>
     );
   }
-  const reference = referenceLines(row, facts);
   return (
-    <div className="grid grid-cols-[38%_17%_13%_32%] text-[9.5px] leading-[15px]">
-      <span className="pr-2 uppercase">
-        {row.label}
-        {row.method && <span className="block text-[8px] leading-[13px] normal-case italic">({row.method})</span>}
-      </span>
-      <span className="font-medium">
+    <div className={`grid ${fluid ? TABLE_FLUID : TABLE} text-[9.5px] leading-[15px] ${rule}`}>
+      {label}
+      <span className={value}>
         {row.value}
         <Flag row={row} facts={facts} />
       </span>
-      <span>{row.unit}</span>
+      <span className={fluid ? "pr-1 break-words" : undefined}>{row.unit}</span>
       <span className="text-[9px]">
         {reference.map((text, i) => (
           <span key={i} className="block">
@@ -260,7 +329,7 @@ function PanelLine({ line, facts }: { line: Line; facts: PatientFacts }) {
   );
 }
 
-function Header({ report, page, pages }: { report: BoletaReport; page: number; pages: number }) {
+function Header({ report, page, pages, fluid = false }: { report: BoletaReport; page: number; pages: number; fluid?: boolean }) {
   const { patient, content } = report;
   return (
     <header className="shrink-0">
@@ -270,14 +339,14 @@ function Header({ report, page, pages }: { report: BoletaReport; page: number; p
           <div className="leading-tight">
             {/* The clinic first: the laboratory is one of its services. */}
             <p className="text-[9.5px] font-semibold tracking-[0.04em] uppercase">{LAB_INFO.clinicKind}</p>
-            <p className="font-serif text-[15px] font-semibold">{LAB_INFO.clinicName}, C. A.</p>
-            <p className="text-[9px]">
+            <p className="font-serif text-[15px] font-semibold whitespace-nowrap">{LAB_INFO.clinicName}, C. A.</p>
+            <p className="text-[9px] whitespace-nowrap">
               {LAB_INFO.name} · RIF {LAB_INFO.rif}
             </p>
           </div>
         </div>
         <div className="pt-1 text-center">
-          <p className="text-[17px] font-bold tracking-[0.12em] uppercase">Resultado de exámenes</p>
+          <p className="text-[17px] font-bold tracking-[0.12em] whitespace-nowrap uppercase">Resultado de exámenes</p>
           <p className="mt-0.5 text-[8.5px] tracking-[0.08em] uppercase">
             {report.status === "draft" ? "Borrador sin validar · no entregar" : `Hoja ${page} de ${pages}${report.revision > 1 ? ` · revisión ${report.revision}` : ""}`}
           </p>
@@ -289,11 +358,13 @@ function Header({ report, page, pages }: { report: BoletaReport; page: number; p
       </div>
       <div className="mt-2 grid grid-cols-[auto_1fr_auto_1fr_auto_1.6fr] items-center gap-x-1.5 text-[8.5px] uppercase">
         <span>Fecha:</span>
-        <Box>{dayShort(stampDay(report.printedAt))}</Box>
+        <Box fluid={fluid}>{dayShort(stampDay(report.printedAt))}</Box>
         <span className="ml-2">Hora:</span>
-        <Box>{stampTime(report.printedAt)}</Box>
+        <Box fluid={fluid}>{stampTime(report.printedAt)}</Box>
         <span className="ml-2">Tipo de paciente:</span>
-        <Box className="normal-case">{PATIENT_TYPE_LABEL[content.patientType]}</Box>
+        <Box fluid={fluid} className="normal-case">
+          {PATIENT_TYPE_LABEL[content.patientType]}
+        </Box>
       </div>
       <p className="mt-1.5 border-t-2 border-black pt-[2px] text-center text-[10px] font-semibold tracking-[0.08em] uppercase">Datos del paciente</p>
       <div className="grid grid-cols-[1.1fr_2.6fr_0.55fr_0.75fr_1fr_0.9fr] gap-x-1.5 border-t border-black/60 pt-[2px] text-[8px] uppercase">
@@ -303,30 +374,37 @@ function Header({ report, page, pages }: { report: BoletaReport; page: number; p
         <span>Edad</span>
         <span>Fecha / muestra</span>
         <span>Hora / muestra</span>
-        <Box>{documentOf(patient) ?? "—"}</Box>
-        <Box className="font-medium uppercase">{fullName(patient)}</Box>
-        <Box>{patient.sex ?? "—"}</Box>
-        <Box>{formatAge(patient.birth_date, content.sampledDay) ?? "—"}</Box>
-        <Box>{dayShort(content.sampledDay)}</Box>
-        <Box>{clockTime(content.sampledTime)}</Box>
+        <Box fluid={fluid}>{documentOf(patient) ?? "—"}</Box>
+        <Box fluid={fluid} className={`uppercase ${fluid ? "font-semibold" : "font-medium"}`}>
+          {fullName(patient)}
+        </Box>
+        <Box fluid={fluid}>{patient.sex ?? "—"}</Box>
+        <Box fluid={fluid}>{formatAge(patient.birth_date, content.sampledDay) ?? "—"}</Box>
+        <Box fluid={fluid}>{dayShort(content.sampledDay)}</Box>
+        <Box fluid={fluid}>{clockTime(content.sampledTime)}</Box>
       </div>
-      <p className="mt-1 h-[13px] truncate text-[8.5px] leading-[13px]">{content.requestedBy ? `Médico solicitante: ${content.requestedBy}` : ""}</p>
+      {fluid ? (
+        content.requestedBy && <p className="mt-1 text-[8.5px] leading-[13px]">Médico solicitante: {content.requestedBy}</p>
+      ) : (
+        <p className="mt-1 h-[13px] truncate text-[8.5px] leading-[13px]">{content.requestedBy ? `Médico solicitante: ${content.requestedBy}` : ""}</p>
+      )}
     </header>
   );
 }
 
-function Foot({ report }: { report: BoletaReport }) {
+function Foot({ report, fluid = false }: { report: BoletaReport; fluid?: boolean }) {
   const signer = report.signer;
   return (
-    <footer className="mt-auto flex shrink-0 items-end justify-between gap-6 pt-1.5">
+    <footer className={`flex shrink-0 items-end justify-between gap-6 ${fluid ? "pt-[0.22in]" : "mt-auto pt-1.5"}`}>
       <div className="min-w-0 flex-1">
-        <p className="mb-1 text-[7.5px]">↑ alto · ↓ bajo · • fuera de lo normal, según el valor de referencia</p>
+        <p className={`mb-1 ${fluid ? "text-[9px]" : "text-[7.5px]"}`}>↑ alto · ↓ bajo · • fuera de lo normal, según el valor de referencia</p>
         <p className="rounded-md border border-black/70 px-2 py-[3px] text-center text-[9px]">
           {LAB_INFO.address}. Tlf.: {LAB_INFO.phones.join(" · ")}
         </p>
       </div>
       <div className="w-[2.5in] shrink-0 text-center text-[8px] leading-[11px] uppercase">
-        <div className="mx-auto mb-1 h-[22px] w-[2.1in] border-b border-black/70" />
+        {/* Room for the bioanalyst's hand signature. */}
+        <div className={`mx-auto mb-1 ${fluid ? "h-[34px]" : "h-[22px]"} w-[2.1in] border-b border-black/70`} />
         {signer ? (
           <>
             <p className="font-semibold">{signer.name}</p>
@@ -351,12 +429,73 @@ export function BoletaPanel({ report, lines, page, pages }: { report: BoletaRepo
         ))}
       </div>
       <Foot report={report} />
-      {report.status === "draft" && (
-        <p aria-hidden="true" className="pointer-events-none absolute inset-0 grid -rotate-12 place-items-center text-[64px] font-bold tracking-[0.2em] text-black/[0.06]">
-          BORRADOR
-        </p>
-      )}
+      {report.status === "draft" && <DraftMark />}
     </section>
+  );
+}
+
+function DraftMark() {
+  return (
+    <p aria-hidden="true" className="pointer-events-none absolute inset-0 grid -rotate-12 place-items-center text-[64px] font-bold tracking-[0.2em] text-black/[0.06]">
+      BORRADOR
+    </p>
+  );
+}
+
+/** Blocks no longer than this stay in one column. */
+const KEEP_WHOLE = 12;
+
+/**
+ * Lines in blocks that two columns should not split: a section's title with
+ * its column heads and first rows (or first sub-group), then each further
+ * sub-group with its rows.
+ */
+function blocks(lines: Line[]) {
+  const out: Line[][] = [];
+  for (const line of lines) {
+    const current = out[out.length - 1];
+    const startsBlock = line.kind === "title" || (line.kind === "group" && current?.some((l) => l.kind === "row" || l.kind === "pairs"));
+    if (!current || startsBlock) out.push([line]);
+    else current.push(line);
+  }
+  return out;
+}
+
+/** Zoom of the header and foot on the one-sheet boleta; the results get theirs from FitSheet. */
+const FRAME_ZOOM = 1.1;
+
+/**
+ * The whole boleta on one sheet (oficio), from the top down. FitSheet sets
+ * the results' type as big as the sheet allows; the blank paper below is cut
+ * off along the dashed line, which shows only when there is enough of it.
+ */
+function OneSheet({ report, size }: { report: BoletaReport; size: PaperSpec }) {
+  return (
+    <FitSheet width={size.width} height={size.height}>
+      <div data-fit="boleta" className="px-[0.45in] pt-[0.35in] text-black">
+        <div style={{ zoom: FRAME_ZOOM }}>
+          <Header report={report} page={1} pages={1} fluid />
+        </div>
+        <div data-fit="results" className="group/results mt-2 data-[cols=2]:columns-2 data-[cols=2]:gap-x-[0.25in] data-[cols=2]:[column-rule:1px_solid_rgb(0_0_0/0.25)]">
+          {blocks(boletaLines(report.content, report.facts)).map((block, i) => (
+            <div key={i} className={block.length <= KEEP_WHOLE ? "break-inside-avoid" : undefined}>
+              {block.map((line, j) => (
+                <PanelLine key={j} line={line} facts={report.facts} fluid />
+              ))}
+            </div>
+          ))}
+        </div>
+        <div style={{ zoom: FRAME_ZOOM }}>
+          <Foot report={report} fluid />
+        </div>
+      </div>
+      <div aria-hidden="true" className="mt-[0.3in] hidden items-center gap-2 px-[0.3in] text-[9px] tracking-[0.2em] text-black/45 uppercase group-data-[room]/sheet:flex">
+        <span className="h-0 flex-1 border-t border-dashed border-black/45" />
+        <span>✂ cortar aquí</span>
+        <span className="h-0 flex-1 border-t border-dashed border-black/45" />
+      </div>
+      {report.status === "draft" && <DraftMark />}
+    </FitSheet>
   );
 }
 
@@ -399,15 +538,17 @@ function FoldMarks({ label }: { label: boolean }) {
 }
 
 /**
- * Every printed page of the boleta, in order. Two boletas per sheet: the
- * front of each sheet, and with `cover` the back of the first one. One per
- * sheet: the portada first when asked for (never on oficio), then one sheet
- * per boleta.
+ * Every printed page of the boleta, in order. Oficio: one sheet with all of
+ * it. Two boletas per sheet: the front of each sheet, and with `cover` the
+ * back of the first one. One per sheet: the portada first when asked for,
+ * then one sheet per boleta.
  */
 export function BoletaPages({ report, paper, cover }: { report: BoletaReport; paper: Paper; cover: boolean }) {
+  const size = PAPERS[paper];
+  if (size.fit) return <OneSheet report={report} size={size} />;
+
   const panels = paginate(report.content, report.facts, paper);
   const pages = panels.length;
-  const size = PAPERS[paper];
   const withCover = cover && size.cover;
   const sheet = (key: string, children: React.ReactNode, fold = false) => (
     <div key={key} className="boleta-sheet relative bg-white" style={{ width: size.width, height: size.height }}>
@@ -449,8 +590,9 @@ export function BoletaPages({ report, paper, cover }: { report: BoletaReport; pa
 
 /** How many sheets of paper a printing takes. */
 export function sheetCount(report: BoletaReport, paper: Paper, cover: boolean) {
-  const panels = paginate(report.content, report.facts, paper).length;
   const size = PAPERS[paper];
+  if (size.fit) return 1;
+  const panels = paginate(report.content, report.facts, paper).length;
   // On two-per-sheet papers the portada goes on the back of the first sheet.
   return size.perSheet === 1 ? panels + (cover && size.cover ? 1 : 0) : Math.ceil(panels / 2);
 }
