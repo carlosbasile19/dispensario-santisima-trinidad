@@ -1,6 +1,6 @@
 // Mascotas: the vocabulary of a pet's record, shared by the forms, the lists
 // and the lab's documents (also rendered outside a request, so plain code).
-// A pet is a patient whose kind is "pet" (migration 20261219170000_pets):
+// A pet is a patient whose kind is "pet" (migration 20261219152502_pets):
 // its phone, email, address and WhatsApp consent are its owner's, and its
 // last name is the owner's, so "Max Pérez" is found and sorted with the family.
 
