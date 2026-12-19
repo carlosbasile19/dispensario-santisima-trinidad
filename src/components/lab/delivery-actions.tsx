@@ -76,7 +76,7 @@ export function DeliveryActions(props: Props) {
         </span>
         <div>
           <p className="font-medium">Boleta impresa</p>
-          <p className="text-[13px] text-muted">En una sola hoja oficio, a una cara, con letra grande. El papel que sobre se corta.</p>
+          <p className="text-[13px] text-muted">En una sola hoja oficio, con letra grande. Con portada se dobla; sin ella, el papel que sobre se corta.</p>
         </div>
         <a
           href={props.printUrl}
