@@ -38,6 +38,8 @@ export function PrintToolbar({
     <>
       Papel {spec.label.toLowerCase()}
       {paper === "oficio" ? " (8,5 × 13 pulgadas)" : ""}, escala 100 % y sin márgenes ni encabezados del navegador.
+      {/* Chrome centres the 13-inch page on a 14-inch one: everything drops half an inch, and the foot of the results is cut. */}
+      {paper === "oficio" && " En «Tamaño del papel», 8,5 × 13 y no Legal (8,5 × 14), que baja todo media pulgada."}
     </>,
   ];
   if (twoPasses) {

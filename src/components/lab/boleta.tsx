@@ -533,32 +533,59 @@ function OneSheet({ report, size, folded = false }: { report: BoletaReport; size
   );
 }
 
-/** Type of the portada: half a letter sheet, or half an oficio sheet, an inch taller, which takes it bigger. */
-const PORTADA = {
-  half: { pad: "pt-[0.4in] pb-[0.3in]", top: "text-[11px]", logo: "sm", gap: "mt-3", legal: "text-[24px]", caps: "text-[10px]", space: "mt-4", name: "text-[18px]", number: "text-[11px]", address: "text-[9.5px]" },
-  large: { pad: "pt-[0.45in] pb-[0.35in]", top: "text-[12px]", logo: "md", gap: "mt-4", legal: "text-[30px]", caps: "text-[11.5px]", space: "mt-7", name: "text-[24px]", number: "text-[13px]", address: "text-[10.5px]" },
-} as const;
-
 /** The cover, on the back of the first sheet (on oficio, of the only one): outside once folded. */
 export function Portada({ report, large = false }: { report: BoletaReport; large?: boolean }) {
-  const t = PORTADA[large ? "large" : "half"];
+  if (large) return <CoverFront report={report} />;
   return (
-    <section className={`flex h-full flex-col items-center px-[0.6in] ${t.pad} text-center text-black`}>
-      <div className={`flex w-full items-start justify-between ${t.top}`}>
+    <section className="flex h-full flex-col items-center px-[0.6in] pt-[0.4in] pb-[0.3in] text-center text-black">
+      <div className="flex w-full items-start justify-between text-[11px]">
         <span className="tracking-[0.12em] uppercase">{LAB_INFO.clinic}</span>
         <span>Fecha: {dayShort(stampDay(report.printedAt))}</span>
       </div>
-      <div className={t.gap}>
-        <BioanalisisLogo size={t.logo} />
+      <div className="mt-3">
+        <BioanalisisLogo size="sm" />
       </div>
-      <p className={`${t.gap} font-serif ${t.legal} italic`}>{LAB_INFO.legalName}</p>
-      <p className={`mt-1 ${t.caps} tracking-[0.14em] uppercase`}>{LAB_INFO.name}</p>
-      <p className={`${t.space} ${t.caps} tracking-[0.14em] uppercase`}>Paciente</p>
-      <p className={`mt-1 ${t.name} font-semibold uppercase`}>{subjectName(report.patient)}</p>
-      {report.patient.pet && <p className={`mt-1 ${t.caps} tracking-[0.08em] uppercase`}>Propietario: {ownerName(report.patient.pet)}</p>}
-      <p className={`mt-1 font-mono ${t.number}`}>Nº {reportNumber(report.number)}</p>
-      <p className={`mt-auto w-full rounded-md border border-black/70 px-2 py-[3px] ${t.address}`}>
+      <p className="mt-3 font-serif text-[24px] italic">{LAB_INFO.legalName}</p>
+      <p className="mt-1 text-[10px] tracking-[0.14em] uppercase">{LAB_INFO.name}</p>
+      <p className="mt-4 text-[10px] tracking-[0.14em] uppercase">Paciente</p>
+      <p className="mt-1 text-[18px] font-semibold uppercase">{subjectName(report.patient)}</p>
+      {report.patient.pet && <p className="mt-1 text-[10px] tracking-[0.08em] uppercase">Propietario: {ownerName(report.patient.pet)}</p>}
+      <p className="mt-1 font-mono text-[11px]">Nº {reportNumber(report.number)}</p>
+      <p className="mt-auto w-full rounded-md border border-black/70 px-2 py-[3px] text-[9.5px]">
         {LAB_INFO.address}. Tlf.: {LAB_INFO.phones.join(" · ")}
+      </p>
+    </section>
+  );
+}
+
+/**
+ * The oficio portada: the front of the boleta once the sheet is folded in
+ * half, so it lives in the top half of the sheet, as a card would. Printers
+ * do not always put the page where the screen does (the clinic's printed it
+ * half an inch low, which put the address on the crease), so the foot stays
+ * a full inch above the fold, and the middle sits centred between the top
+ * line and the foot.
+ */
+function CoverFront({ report }: { report: BoletaReport }) {
+  const pet = report.patient.pet;
+  return (
+    <section className="flex h-full flex-col px-[0.7in] pt-[0.55in] pb-[1in] text-center text-black">
+      <div className="flex items-baseline justify-between text-[11.5px]">
+        <span className="tracking-[0.14em] uppercase">{LAB_INFO.clinic}</span>
+        <span className="tracking-[0.04em]">Fecha: {dayShort(stampDay(report.printedAt))}</span>
+      </div>
+      <div className="flex flex-1 flex-col items-center justify-center py-3">
+        <BioanalisisLogo size="md" />
+        <p className="mt-4 font-serif text-[29px] leading-tight italic">{LAB_INFO.legalName}</p>
+        <p className="mt-1 text-[11px] tracking-[0.2em] uppercase">{LAB_INFO.name}</p>
+        <span aria-hidden="true" className="mt-5 h-px w-[1.1in] bg-black/45" />
+        <p className="mt-4 text-[10.5px] tracking-[0.2em] uppercase">Paciente</p>
+        <p className="mt-1 max-w-full text-[24px] leading-tight font-semibold text-balance uppercase">{subjectName(report.patient)}</p>
+        {pet && <p className="mt-1 text-[11px] tracking-[0.08em] uppercase">Propietario: {ownerName(pet)}</p>}
+        <p className="mt-1.5 font-mono text-[13px] tracking-[0.06em]">Nº {reportNumber(report.number)}</p>
+      </div>
+      <p className="border-t border-black/30 pt-2 text-[10.5px] leading-snug text-balance">
+        {LAB_INFO.address} · Tlf.: {LAB_INFO.phones.join(" · ")}
       </p>
     </section>
   );
@@ -597,6 +624,15 @@ export function BoletaPages({ report, paper, cover }: { report: BoletaReport; pa
         <div data-dorso="" className="boleta-sheet relative bg-white" style={{ width: size.width, height: size.height }}>
           <div className="h-1/2">
             <Portada report={report} large />
+          </div>
+          {/* Where the sheet folds, on screen only: nothing is printed on the outside of the fold. */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-1/2 flex -translate-y-1/2 items-center gap-2 px-[0.3in] text-[9px] tracking-[0.2em] text-black/35 uppercase print:hidden"
+          >
+            <span className="h-0 flex-1 border-t border-dashed border-black/30" />
+            <span>doblez · la portada queda por fuera</span>
+            <span className="h-0 flex-1 border-t border-dashed border-black/30" />
           </div>
         </div>
         <SheetLabel>Resultados · en la cara en blanco de esa misma hoja</SheetLabel>
