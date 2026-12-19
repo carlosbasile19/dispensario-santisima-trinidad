@@ -17,7 +17,9 @@ import { FitSheet } from "./fit-sheet";
 // only: the whole boleta on one oficio sheet (8.5 × 13 in, Venezuela's
 // size), from the top down, in type as big as the sheet allows, because many
 // of the patients are elderly. The paper left below it is cut off along the
-// dashed line. Nothing prints on the back.
+// dashed line. With the portada, the same sheet goes through the printer
+// twice: the portada alone first, then the results on the blank side, and the
+// sheet is folded in half with the results inside instead of cut.
 //
 // The other papers lay results out in half-sheet panels. Two panels share a
 // Letter or A4 sheet, which is folded in half with the results inside; the
@@ -41,17 +43,18 @@ type PaperSpec = {
   perSheet: 1 | 2;
   /** Fold marks at mid-height. */
   fold: boolean;
-  /** Whether the portada can be printed with it. */
-  cover: boolean;
   /** The whole boleta on one sheet, its type sized to fit (FitSheet), instead of fixed panels. */
   fit: boolean;
 };
 
+/** Remembers the Portada switch on the computer that prints, so it need not be turned on for every boleta. */
+export const COVER_COOKIE = "boleta-portada";
+
 export const PAPERS: Record<Paper, PaperSpec> = {
-  oficio: { label: "Oficio", hint: "Toda la boleta en una hoja, a una cara, con letra grande", width: "8.5in", height: "13in", panel: 13, perSheet: 1, fold: false, cover: false, fit: true },
-  carta: { label: "Carta", hint: "Dos boletas por hoja, para doblar", width: "8.5in", height: "11in", panel: 5.5, perSheet: 2, fold: true, cover: true, fit: false },
-  a4: { label: "A4", hint: "Dos boletas por hoja, para doblar", width: "210mm", height: "297mm", panel: 5.846, perSheet: 2, fold: true, cover: true, fit: false },
-  media: { label: "Media carta", hint: "Una boleta por hoja", width: "8.5in", height: "5.5in", panel: 5.5, perSheet: 1, fold: false, cover: true, fit: false },
+  oficio: { label: "Oficio", hint: "Toda la boleta en una hoja, a una cara, con letra grande", width: "8.5in", height: "13in", panel: 13, perSheet: 1, fold: false, fit: true },
+  carta: { label: "Carta", hint: "Dos boletas por hoja, para doblar", width: "8.5in", height: "11in", panel: 5.5, perSheet: 2, fold: true, fit: false },
+  a4: { label: "A4", hint: "Dos boletas por hoja, para doblar", width: "210mm", height: "297mm", panel: 5.846, perSheet: 2, fold: true, fit: false },
+  media: { label: "Media carta", hint: "Una boleta por hoja", width: "8.5in", height: "5.5in", panel: 5.5, perSheet: 1, fold: false, fit: false },
 };
 
 export type BoletaReport = {
@@ -468,8 +471,10 @@ const FRAME_ZOOM = 1.1;
  * The whole boleta on one sheet (oficio), from the top down. FitSheet sets
  * the results' type as big as the sheet allows; the blank paper below is cut
  * off along the dashed line, which shows only when there is enough of it.
+ * `folded` (the portada is on the back): no cut line, the sheet is folded in
+ * half by the marks at its edges.
  */
-function OneSheet({ report, size }: { report: BoletaReport; size: PaperSpec }) {
+function OneSheet({ report, size, folded = false }: { report: BoletaReport; size: PaperSpec; folded?: boolean }) {
   return (
     <FitSheet width={size.width} height={size.height}>
       <div data-fit="boleta" className="px-[0.45in] pt-[0.35in] text-black">
@@ -489,33 +494,45 @@ function OneSheet({ report, size }: { report: BoletaReport; size: PaperSpec }) {
           <Foot report={report} fluid />
         </div>
       </div>
-      <div aria-hidden="true" className="mt-[0.3in] hidden items-center gap-2 px-[0.3in] text-[9px] tracking-[0.2em] text-black/45 uppercase group-data-[room]/sheet:flex">
-        <span className="h-0 flex-1 border-t border-dashed border-black/45" />
-        <span>✂ cortar aquí</span>
-        <span className="h-0 flex-1 border-t border-dashed border-black/45" />
-      </div>
+      {folded ? (
+        // A report too long for one sheet runs past it, and its middle is no longer the fold.
+        <FoldMarks label={false} className="group-data-overflow/sheet:hidden" />
+      ) : (
+        <div aria-hidden="true" className="mt-[0.3in] hidden items-center gap-2 px-[0.3in] text-[9px] tracking-[0.2em] text-black/45 uppercase group-data-[room]/sheet:flex">
+          <span className="h-0 flex-1 border-t border-dashed border-black/45" />
+          <span>✂ cortar aquí</span>
+          <span className="h-0 flex-1 border-t border-dashed border-black/45" />
+        </div>
+      )}
       {report.status === "draft" && <DraftMark />}
     </FitSheet>
   );
 }
 
-/** The cover, on the back of the first sheet: outside once folded. */
-export function Portada({ report }: { report: BoletaReport }) {
+/** Type of the portada: half a letter sheet, or half an oficio sheet, an inch taller, which takes it bigger. */
+const PORTADA = {
+  half: { pad: "pt-[0.4in] pb-[0.3in]", top: "text-[11px]", logo: "sm", gap: "mt-3", legal: "text-[24px]", caps: "text-[10px]", space: "mt-4", name: "text-[18px]", number: "text-[11px]", address: "text-[9.5px]" },
+  large: { pad: "pt-[0.45in] pb-[0.35in]", top: "text-[12px]", logo: "md", gap: "mt-4", legal: "text-[30px]", caps: "text-[11.5px]", space: "mt-7", name: "text-[24px]", number: "text-[13px]", address: "text-[10.5px]" },
+} as const;
+
+/** The cover, on the back of the first sheet (on oficio, of the only one): outside once folded. */
+export function Portada({ report, large = false }: { report: BoletaReport; large?: boolean }) {
+  const t = PORTADA[large ? "large" : "half"];
   return (
-    <section className="flex h-full flex-col items-center px-[0.6in] pt-[0.4in] pb-[0.3in] text-center text-black">
-      <div className="flex w-full items-start justify-between text-[11px]">
+    <section className={`flex h-full flex-col items-center px-[0.6in] ${t.pad} text-center text-black`}>
+      <div className={`flex w-full items-start justify-between ${t.top}`}>
         <span className="tracking-[0.12em] uppercase">{LAB_INFO.clinic}</span>
         <span>Fecha: {dayShort(stampDay(report.printedAt))}</span>
       </div>
-      <div className="mt-3">
-        <BioanalisisLogo size="sm" />
+      <div className={t.gap}>
+        <BioanalisisLogo size={t.logo} />
       </div>
-      <p className="mt-3 font-serif text-[24px] italic">{LAB_INFO.legalName}</p>
-      <p className="mt-1 text-[10px] tracking-[0.14em] uppercase">{LAB_INFO.name}</p>
-      <p className="mt-4 text-[10px] tracking-[0.14em] uppercase">Paciente</p>
-      <p className="mt-1 text-[18px] font-semibold uppercase">{fullName(report.patient)}</p>
-      <p className="mt-1 font-mono text-[11px]">Nº {reportNumber(report.number)}</p>
-      <p className="mt-auto w-full rounded-md border border-black/70 px-2 py-[3px] text-[9.5px]">
+      <p className={`${t.gap} font-serif ${t.legal} italic`}>{LAB_INFO.legalName}</p>
+      <p className={`mt-1 ${t.caps} tracking-[0.14em] uppercase`}>{LAB_INFO.name}</p>
+      <p className={`${t.space} ${t.caps} tracking-[0.14em] uppercase`}>Paciente</p>
+      <p className={`mt-1 ${t.name} font-semibold uppercase`}>{fullName(report.patient)}</p>
+      <p className={`mt-1 font-mono ${t.number}`}>Nº {reportNumber(report.number)}</p>
+      <p className={`mt-auto w-full rounded-md border border-black/70 px-2 py-[3px] ${t.address}`}>
         {LAB_INFO.address}. Tlf.: {LAB_INFO.phones.join(" · ")}
       </p>
     </section>
@@ -527,9 +544,9 @@ export function Portada({ report }: { report: BoletaReport }) {
  * "doblar aquí" label (screen only) sits between two half-sheet boletas; on a
  * single boleta the fold crosses the results, so it is left out.
  */
-function FoldMarks({ label }: { label: boolean }) {
+function FoldMarks({ label, className = "" }: { label: boolean; className?: string }) {
   return (
-    <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-between">
+    <div aria-hidden="true" className={`pointer-events-none absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-between ${className}`}>
       <span className="h-px w-[0.28in] bg-black/40" />
       {label && <span className="text-[7px] tracking-[0.2em] text-black/35 uppercase print:hidden">doblar aquí</span>}
       <span className="h-px w-[0.28in] bg-black/40" />
@@ -539,17 +556,32 @@ function FoldMarks({ label }: { label: boolean }) {
 
 /**
  * Every printed page of the boleta, in order. Oficio: one sheet with all of
- * it. Two boletas per sheet: the front of each sheet, and with `cover` the
- * back of the first one. One per sheet: the portada first when asked for,
- * then one sheet per boleta.
+ * it, and with `cover` the back of that sheet first, marked data-dorso: the
+ * print page sends it to the printer on its own (the printer prints one side
+ * at a time), and every other print leaves it out. Two boletas per sheet: the
+ * front of each sheet, and with `cover` the back of the first one. One per
+ * sheet: the portada first when asked for, then one sheet per boleta.
  */
 export function BoletaPages({ report, paper, cover }: { report: BoletaReport; paper: Paper; cover: boolean }) {
   const size = PAPERS[paper];
-  if (size.fit) return <OneSheet report={report} size={size} />;
+  if (size.fit && !cover) return <OneSheet report={report} size={size} />;
+  if (size.fit) {
+    return (
+      <>
+        <SheetLabel>Portada · se imprime primero, sola</SheetLabel>
+        <div data-dorso="" className="boleta-sheet relative bg-white" style={{ width: size.width, height: size.height }}>
+          <div className="h-1/2">
+            <Portada report={report} large />
+          </div>
+        </div>
+        <SheetLabel>Resultados · en la cara en blanco de esa misma hoja</SheetLabel>
+        <OneSheet report={report} size={size} folded />
+      </>
+    );
+  }
 
   const panels = paginate(report.content, report.facts, paper);
   const pages = panels.length;
-  const withCover = cover && size.cover;
   const sheet = (key: string, children: React.ReactNode, fold = false) => (
     <div key={key} className="boleta-sheet relative bg-white" style={{ width: size.width, height: size.height }}>
       {children}
@@ -565,7 +597,7 @@ export function BoletaPages({ report, paper, cover }: { report: BoletaReport; pa
   if (size.perSheet === 1) {
     return (
       <>
-        {withCover && sheet("cover", <Portada report={report} />)}
+        {cover && sheet("cover", <Portada report={report} />)}
         {panels.map((lines, i) => sheet(`p${i}`, <BoletaPanel report={report} lines={lines} page={i + 1} pages={pages} />, size.fold))}
       </>
     );
@@ -583,17 +615,23 @@ export function BoletaPages({ report, paper, cover }: { report: BoletaReport; pa
         true,
       ),
     );
-    if (withCover && i === 0) out.push(sheet("cover", <>{half("a", <Portada report={report} />)}</>));
+    if (cover && i === 0) out.push(sheet("cover", <>{half("a", <Portada report={report} />)}</>));
   }
   return <>{out}</>;
+}
+
+/** What a sheet is, above it on screen; never printed. */
+function SheetLabel({ children }: { children: React.ReactNode }) {
+  return <p className="-mb-4 w-[8.5in] max-w-full text-[12px] font-medium tracking-[0.04em] text-navy uppercase print:hidden">{children}</p>;
 }
 
 /** How many sheets of paper a printing takes. */
 export function sheetCount(report: BoletaReport, paper: Paper, cover: boolean) {
   const size = PAPERS[paper];
+  // On oficio the portada goes on the back of the same sheet.
   if (size.fit) return 1;
   const panels = paginate(report.content, report.facts, paper).length;
   // On two-per-sheet papers the portada goes on the back of the first sheet.
-  return size.perSheet === 1 ? panels + (cover && size.cover ? 1 : 0) : Math.ceil(panels / 2);
+  return size.perSheet === 1 ? panels + (cover ? 1 : 0) : Math.ceil(panels / 2);
 }
 
