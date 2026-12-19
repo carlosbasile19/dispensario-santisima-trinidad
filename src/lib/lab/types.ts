@@ -33,6 +33,7 @@ export type Flag = "H" | "L" | "A";
 export type FlagOverride = Flag | "N";
 
 export type FormulaKey =
+  | "hemoglobina"
   | "chcm"
   | "vcm"
   | "hcm"

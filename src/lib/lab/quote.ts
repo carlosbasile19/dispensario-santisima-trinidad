@@ -28,9 +28,13 @@ export type PriceList = Readonly<Record<string, number>>;
 // CHCM, INR…) carry no price of their own: they come with what they belong to.
 const SOLD_ONLY_WHOLE = ["orina_completa", "heces", "pt", "ptt"];
 const PARTS = new Set(SOLD_ONLY_WHOLE.flatMap((key) => (PANEL[key] ? panelTests(PANEL[key]) : [])));
+// Hb is estimated from the Hto in the report, but it is still an exam a patient orders and pays for.
+const SOLD_THOUGH_COMPUTED = new Set(["hemoglobina"]);
 
 /** The exams that can be priced and quoted on their own, in catalog order. */
-export const SOLD_TESTS: readonly TestDef[] = TEST_LIST.filter((test) => !test.derive && !PARTS.has(test.key));
+export const SOLD_TESTS: readonly TestDef[] = TEST_LIST.filter(
+  (test) => (!test.derive || SOLD_THOUGH_COMPUTED.has(test.key)) && !PARTS.has(test.key),
+);
 const SOLD = new Set(SOLD_TESTS.map((test) => test.key));
 
 export const isSoldTest = (key: string) => SOLD.has(key);
