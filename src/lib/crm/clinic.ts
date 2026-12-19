@@ -189,6 +189,24 @@ export function formatDocument(p: { id_type: string | null; id_number: string | 
   return `${p.id_type}-${grouped}`;
 }
 
+/**
+ * A document typed in a form: a cédula is often typed as "V-12.345.678", so
+ * its digits are kept; a passport keeps letters too. No number means no
+ * document (young children often have none), whatever the type says.
+ */
+export function parseDocument(
+  type: unknown,
+  typed: unknown,
+): { document: { id_type: IdType | null; id_number: string | null } } | { error: string } {
+  const upper = String(typed ?? "").toUpperCase();
+  const number = upper.replace(type === "P" ? /[^0-9A-Z]/g : /\D/g, "");
+  if (!number) return { document: { id_type: null, id_number: null } };
+  if (!isIdType(type)) return { error: "Elige el tipo de documento (V, E o pasaporte)." };
+  const valid = type === "P" ? /^[0-9A-Z]{4,15}$/.test(number) : /^\d{5,10}$/.test(number);
+  if (!valid) return { error: type === "P" ? "Revisa el número de pasaporte." : "La cédula debe tener entre 5 y 10 dígitos." };
+  return { document: { id_type: type, id_number: number } };
+}
+
 export const isUuid = (value: unknown): value is string =>
   typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 

@@ -22,6 +22,10 @@ export const LAB_INFO = {
 export const LAB_DISCLAIMER =
   "Los resultados deben ser interpretados por su médico tratante. Los valores de referencia corresponden a los métodos de este laboratorio.";
 
+/** A pet's: its references are the ones the laboratory typed for its species. */
+export const LAB_PET_DISCLAIMER =
+  "Los resultados deben ser interpretados por su médico veterinario. Los valores de referencia son los de este laboratorio para la especie.";
+
 /** On the copy sent by WhatsApp, which never carries the handwritten signature. */
 export const LAB_UNSIGNED_NOTICE = `Copia digital sin firma. Si necesita el informe firmado, solicítelo en el ${LAB_INFO.clinicKind} ${LAB_INFO.clinicName}.`;
 

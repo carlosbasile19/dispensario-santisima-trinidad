@@ -12,7 +12,7 @@ export type IconName =
   | "copy" | "link" | "external" | "trash" | "pause" | "note"
   | "file" | "printer" | "share" | "sigma" | "more" | "unlock" | "arrow-up" | "arrow-down" | "pen" | "fold"
   | "mic" | "sparkle" | "play" | "stop"
-  | "camera" | "megaphone" | "funnel" | "board" | "list";
+  | "camera" | "megaphone" | "funnel" | "board" | "list" | "paw";
 
 const PATHS: Record<Exclude<IconName, keyof typeof EXTRA>, ReactNode> = {
   home: <path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1v-8.5Z" />,
@@ -205,7 +205,7 @@ const PATHS: Record<Exclude<IconName, keyof typeof EXTRA>, ReactNode> = {
 
 const EXTRA: Record<
   "file" | "printer" | "share" | "sigma" | "more" | "unlock" | "arrow-up" | "arrow-down" | "pen" | "fold" | "mic" | "sparkle" | "play" | "stop"
-  | "camera" | "megaphone" | "funnel" | "board" | "list",
+  | "camera" | "megaphone" | "funnel" | "board" | "list" | "paw",
   ReactNode
 > = {
   file: (
@@ -272,6 +272,15 @@ const EXTRA: Record<
     </>
   ),
   list: <path d="M8.5 6.5h11M8.5 12h11M8.5 17.5h11M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01" />,
+  paw: (
+    <>
+      <ellipse cx="9.3" cy="5.9" rx="1.8" ry="2.3" />
+      <ellipse cx="14.7" cy="5.9" rx="1.8" ry="2.3" />
+      <ellipse cx="5.4" cy="10.6" rx="1.7" ry="2.1" />
+      <ellipse cx="18.6" cy="10.6" rx="1.7" ry="2.1" />
+      <path d="M12 11.5c-2.7 0-5.3 3.2-5.3 5.7 0 1.7 1.2 2.6 2.7 2.6 1.1 0 1.7-.6 2.6-.6s1.5.6 2.6.6c1.5 0 2.7-.9 2.7-2.6 0-2.5-2.6-5.7-5.3-5.7Z" />
+    </>
+  ),
 };
 
 export function Icon({ name, className = "size-[18px]" }: { name: IconName; className?: string }) {

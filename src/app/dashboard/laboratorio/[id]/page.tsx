@@ -14,11 +14,12 @@ import { ReportEditor } from "@/components/lab/report-editor";
 import { ResultsTable } from "@/components/lab/results-table";
 import { formatDay, isUuid, localDay, param } from "@/lib/crm/clinic";
 import { getProfessionals } from "@/lib/crm/data";
+import { ownerDocument, ownerName, speciesLine, subjectName, subjectSex } from "@/lib/crm/pets";
 import { getViewer, type Viewer } from "@/lib/crm/viewer";
 import { pdfFileName } from "@/lib/lab/config";
-import { getDeliveries, getLabReport, getLabSettings, signerOf, type Delivery, type LabReport } from "@/lib/lab/data";
+import { getDeliveries, getLabReport, getLabSettings, petReferences, signerOf, type Delivery, type LabReport } from "@/lib/lab/data";
 import { dictationReady } from "@/lib/lab/dictation-config";
-import { dayLong, documentOf, fullName, sexLabel, stampLong, clockTime } from "@/lib/lab/format";
+import { dayLong, documentOf, stampLong, clockTime } from "@/lib/lab/format";
 import { FLAG_INFO, formatAge } from "@/lib/lab/reference";
 import { PATIENT_TYPE_LABEL, reportNumber, tally } from "@/lib/lab/report";
 import { suggestPanels } from "@/lib/lab/search";
@@ -88,11 +89,14 @@ async function visitServices(appointmentId: string | null) {
 }
 
 async function Builder({ report }: { report: LabReport }) {
-  const [viewer, settings, visit, autoSend] = await Promise.all([
+  const pet = report.patient.pet;
+  const [viewer, settings, visit, autoSend, references] = await Promise.all([
     getViewer(),
     getLabSettings(),
     visitServices(report.appointmentId),
     automaticSend(report),
+    // The catalog's intervals are for people: a pet's rows start with its species' last ones.
+    pet ? petReferences(pet.species, report.id) : null,
   ]);
   return (
     <ReportEditor
@@ -109,6 +113,7 @@ async function Builder({ report }: { report: LabReport }) {
       canDiscard={!report.reopenedAt}
       autoSend={autoSend}
       dictation={dictationReady() && viewer.has("lab_dictation")}
+      petReferences={references}
     />
   );
 }
@@ -136,20 +141,35 @@ async function Delivered({ report, viewer, justValidated = false }: { report: La
     supabase.from("lab_report_versions").select("revision, finalized_at").eq("report_id", report.id).order("revision", { ascending: false }),
     whatsAppReadiness(report),
   ]);
-  const name = fullName(report.patient);
+  const pet = report.patient.pet;
+  const name = subjectName(report.patient);
   const number = reportNumber(report.number);
   const final = report.status === "final";
+  const record = `/dashboard/${pet ? "mascotas" : "pacientes"}/${report.patientId}`;
   const { results, flagged } = tally(report.content.sections, report.facts);
   // The newest WhatsApp send of this revision that did not fail (deliveries come newest first).
   const onWhatsApp = deliveries.find((d) => d.channel === "whatsapp" && d.revision === report.revision && d.status !== "failed");
   const validatedBy = report.finalizedBy ? professionals.byId.get(report.finalizedBy)?.name : null;
   const phone = report.livePatient?.phone_e164 ?? null;
   const signerName = report.signer?.name ?? "el bioanalista";
-  const message = `Hola, ${report.patient.first_name.split(" ")[0]}. Te enviamos tus resultados de laboratorio de la muestra del ${dayLong(report.content.sampledDay)}, validados por ${signerName}, del Centro Médico Integral Santísima Trinidad. Si tienes dudas, consúltalos con tu médico.`;
+  const sample = `de la muestra del ${dayLong(report.content.sampledDay)}, validados por ${signerName}, del Centro Médico Integral Santísima Trinidad`;
+  // A pet's results go to its owner.
+  const message = pet
+    ? `Hola, ${pet.owner_first_name.split(" ")[0]}. Te enviamos los resultados de laboratorio de ${report.patient.first_name} ${sample}. Si tienes dudas, consúltalos con su veterinario.`
+    : `Hola, ${report.patient.first_name.split(" ")[0]}. Te enviamos tus resultados de laboratorio ${sample}. Si tienes dudas, consúltalos con tu médico.`;
 
+  const age = [formatAge(report.patient.birth_date, report.content.sampledDay), subjectSex(report.patient)].filter(Boolean).join(" · ") || "—";
   const facts: [string, string][] = [
-    ["Documento", documentOf(report.patient) ?? "Sin documento"],
-    ["Edad · sexo", [formatAge(report.patient.birth_date, report.content.sampledDay), sexLabel(report.patient.sex)].filter(Boolean).join(" · ") || "—"],
+    ...(pet
+      ? ([
+          ["Especie", speciesLine(pet, { formal: true })],
+          ["Edad · sexo", age],
+          ["Propietario", [ownerName(pet), ownerDocument(pet)].filter(Boolean).join(" · ")],
+        ] as [string, string][])
+      : ([
+          ["Documento", documentOf(report.patient) ?? "Sin documento"],
+          ["Edad · sexo", age],
+        ] as [string, string][])),
     ["Muestra", `${dayLong(report.content.sampledDay)}, ${clockTime(report.content.sampledTime)}`],
     ["Tipo", PATIENT_TYPE_LABEL[report.content.patientType]],
     ["Solicitado por", report.content.requestedBy || "—"],
@@ -191,7 +211,7 @@ async function Delivered({ report, viewer, justValidated = false }: { report: La
             <p className="font-serif text-[22px] leading-tight">Informe validado y firmado</p>
             <p className="mt-1 text-sm text-muted">
               {onWhatsApp
-                ? `El PDF salió por WhatsApp${onWhatsApp.to_phone ? ` al ${onWhatsApp.to_phone}` : ""}, protegido con la clave del paciente. También puedes imprimir la boleta.`
+                ? `El PDF salió por WhatsApp${onWhatsApp.to_phone ? ` al ${onWhatsApp.to_phone}` : ""}, protegido con la clave ${pet ? "del propietario" : "del paciente"}. También puedes imprimir la boleta.`
                 : "Ya puedes entregarlo: imprime la boleta, descarga el PDF o envíalo por WhatsApp."}
             </p>
           </div>
@@ -210,7 +230,8 @@ async function Delivered({ report, viewer, justValidated = false }: { report: La
             message={message}
             whatsApp={readiness}
             sentBefore={Boolean(onWhatsApp)}
-            patientHref={`/dashboard/pacientes/${report.patientId}`}
+            patientHref={record}
+            recipient={pet ? "propietario" : "paciente"}
             canConfigure={viewer.permissions.management}
           />
         </section>
@@ -271,9 +292,9 @@ async function Delivered({ report, viewer, justValidated = false }: { report: La
               )}
             </dl>
             <div className="flex flex-wrap gap-x-4 gap-y-2 border-t border-line px-5 py-3.5">
-              <Link href={`/dashboard/pacientes/${report.patientId}`} className="inline-flex items-center gap-1.5 text-[13px] font-medium text-teal hover:text-navy">
-                <Icon name="patients" className="size-4" />
-                Ficha del paciente
+              <Link href={record} className="inline-flex items-center gap-1.5 text-[13px] font-medium text-teal hover:text-navy">
+                <Icon name={pet ? "paw" : "patients"} className="size-4" />
+                {pet ? "Ficha de la mascota" : "Ficha del paciente"}
               </Link>
               {final && viewer.permissions.labReports && (
                 <Modal trigger="Corregir informe" triggerIcon="refresh" title="Corregir el informe" description={`Nº ${number} · ${name}`} icon="refresh" tone="coral">

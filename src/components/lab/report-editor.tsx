@@ -9,13 +9,15 @@ import { ActionForm, SubmitButton } from "@/components/crm/forms";
 import { Icon, type IconName } from "@/components/crm/icons";
 import { Select } from "@/components/crm/select";
 import { inputClass } from "@/components/crm/styles";
+import { PetMark } from "@/components/crm/pet-mark";
 import { Avatar, Badge, RowsSkeleton } from "@/components/crm/ui";
+import { ownerDocument, ownerName, SPECIES_INFO, isSpecies, speciesLine, subjectName, subjectSex } from "@/lib/crm/pets";
 import { CATEGORY, FEATURED_PANELS, PANEL } from "@/lib/lab/catalog";
-import { documentOf, fullName, sexLabel, stampTime } from "@/lib/lab/format";
+import { documentOf, stampTime } from "@/lib/lab/format";
 import { applyFormulas } from "@/lib/lab/formulas";
 import { FLAG_INFO, formatAge, patientFacts } from "@/lib/lab/reference";
 import { applyDictation, type Dictation } from "@/lib/lab/dictation";
-import { PATIENT_TYPE_LABEL, addPanel, addTest, reportNumber, tally, testsIn } from "@/lib/lab/report";
+import { PATIENT_TYPE_LABEL, addPanel, addTest, reportNumber, tally, testsIn, withPetReferences } from "@/lib/lab/report";
 import { panelSize } from "@/lib/lab/search";
 import { PATIENT_TYPES, type AutoSend, type CategoryKey, type PatientType, type ReportContent, type ReportPatient, type ReportSigner } from "@/lib/lab/types";
 import type { BoletaReport } from "./boleta";
@@ -56,6 +58,12 @@ export type EditorProps = {
   autoSend: AutoSend;
   /** The server can sort dictations (Claude's key is set). */
   dictation: boolean;
+  /**
+   * A pet's report: the reference typed for each test on the newest reports
+   * of its species. Its rows start with these instead of the catalog's,
+   * which are for people. Null for a person.
+   */
+  petReferences?: Readonly<Record<string, string>> | null;
 };
 
 export function ReportEditor(props: EditorProps) {
@@ -95,14 +103,18 @@ export function ReportEditor(props: EditorProps) {
   }, [content.sections]);
   const total = counts.results + counts.empty;
 
+  const pet = props.patient.pet ?? null;
+  const petReferences = props.petReferences;
   const update = useCallback((change: (current: ReportContent) => ReportContent) => {
     dirty.current = true;
     setSave((s) => (s.kind === "error" && s.conflict ? s : { kind: "dirty" }));
     setContent((current) => {
       const next = change(current);
-      return { ...next, sections: applyFormulas(next.sections) };
+      // However a test arrives (picker, dictation), a pet's row never takes a person's reference.
+      const sections = pet ? withPetReferences(next.sections, current.sections, petReferences ?? {}) : next.sections;
+      return { ...next, sections: applyFormulas(sections) };
     });
-  }, []);
+  }, [pet, petReferences]);
 
   /** Saves what is pending; answers whether everything is saved. */
   const flush = useCallback(async (): Promise<boolean> => {
@@ -193,7 +205,7 @@ export function ReportEditor(props: EditorProps) {
     return () => clearTimeout(timer);
   }, [applied]);
 
-  const name = fullName(props.patient);
+  const name = subjectName(props.patient);
   const number = reportNumber(props.number);
   const pdfUrl = `/dashboard/laboratorio/${props.id}/pdf?v=${encodeURIComponent(savedAt)}`;
   /** The draft as it will be once validated: the copy WhatsApp takes, when it goes out. */
@@ -209,15 +221,21 @@ export function ReportEditor(props: EditorProps) {
     finalizedAt: null,
     printedAt: savedAt,
   }), [props.number, props.revision, props.patient, props.signer, facts, content, savedAt]);
-  const identity = [documentOf(props.patient), formatAge(props.patient.birth_date, content.sampledDay), sexLabel(props.patient.sex)].filter(Boolean).join(" · ");
+  const identity = (
+    pet
+      ? [speciesLine(pet), formatAge(props.patient.birth_date, content.sampledDay), subjectSex(props.patient), `de ${ownerName(pet)}`, ownerDocument(pet)]
+      : [documentOf(props.patient), formatAge(props.patient.birth_date, content.sampledDay), subjectSex(props.patient)]
+  )
+    .filter(Boolean)
+    .join(" · ");
+  /** "de un perro", for the pet notice. */
+  const ofSpecies = pet && isSpecies(pet.species) && pet.species !== "otro" ? `de un ${SPECIES_INFO[pet.species].label.toLowerCase()}` : "de esta especie";
 
   return (
     <div className="flex flex-col gap-6 pb-28 xl:pb-0">
       <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
         <div className="flex min-w-0 items-center gap-4">
-          <span className="hidden sm:block">
-            <Avatar name={name} size="lg" />
-          </span>
+          <span className="hidden sm:block">{pet ? <PetMark size="lg" /> : <Avatar name={name} size="lg" />}</span>
           <div className="min-w-0">
             <p className="mb-1.5 flex flex-wrap items-center gap-2 text-[12px] tracking-[0.14em] text-teal uppercase">
               Laboratorio · Informe Nº {number}
@@ -263,6 +281,16 @@ export function ReportEditor(props: EditorProps) {
         </p>
       )}
 
+      {pet && (
+        <p className="flex gap-3 rounded-xl bg-mint/15 px-4 py-3 text-sm text-[#135c62]">
+          <Icon name="paw" className="mt-0.5 size-4 shrink-0" />
+          <span>
+            Informe de una mascota: los valores de referencia del catálogo son de personas y no se usan. Escribe la referencia de cada prueba
+            (menú de la prueba › Editar la referencia). El próximo informe {ofSpecies} empieza con las últimas referencias validadas.
+          </span>
+        </p>
+      )}
+
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
         <div className="flex min-w-0 flex-col gap-5">
           <SampleCard content={content} visit={props.visit} onChange={(patch) => update((c) => ({ ...c, ...patch }))} />
@@ -287,6 +315,7 @@ export function ReportEditor(props: EditorProps) {
                   key={section.id}
                   section={section}
                   facts={facts}
+                  pet={Boolean(pet)}
                   values={values}
                   highlight={highlight}
                   flashed={flashed}

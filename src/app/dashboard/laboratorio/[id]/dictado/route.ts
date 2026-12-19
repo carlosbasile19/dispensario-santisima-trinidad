@@ -4,6 +4,7 @@ import { connection } from "next/server";
 
 import { getCurrentProfile, getCurrentUser } from "@/lib/auth";
 import { clinicDayOf, isUuid, localTime } from "@/lib/crm/clinic";
+import { speciesLine } from "@/lib/crm/pets";
 import { can, isRole } from "@/lib/crm/roles";
 import { getLabReport } from "@/lib/lab/data";
 import { DICTATION_LIMITS, normalizeDictation, normalizeResult, type DictationEvent } from "@/lib/lab/dictation";
@@ -50,7 +51,7 @@ export async function POST(request: Request, ctx: RouteContext<"/dashboard/labor
   const now = new Date();
   const userTurn = dictationUserTurn({
     transcript,
-    facts: report.facts,
+    facts: { ...report.facts, species: report.patient.pet ? speciesLine(report.patient.pet, { formal: true }) : null },
     today: clinicDayOf(now),
     now: localTime(now.toISOString()),
     sections: report.content.sections,

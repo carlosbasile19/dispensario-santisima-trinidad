@@ -99,7 +99,8 @@ export const DICTATION_SCHEMA = {
   },
 } as const;
 
-type Facts = { sex: "F" | "M" | null; age: number | null };
+/** `species`: a pet's ("Canino · Poodle"); absent for a person. */
+type Facts = { sex: "F" | "M" | null; age: number | null; species?: string | null };
 
 /**
  * The request's own part: who the patient is for the reference values (sex
@@ -107,7 +108,8 @@ type Facts = { sex: "F" | "M" | null; age: number | null };
  * already on the report and the dictation itself.
  */
 export function dictationUserTurn({ transcript, facts, today, now, sections }: { transcript: string; facts: Facts; today: string; now: string; sections: ReportSection[] }) {
-  const sex = facts.sex === "F" ? "femenino" : facts.sex === "M" ? "masculino" : "no registrado";
+  const pet = facts.species ? `mascota (${facts.species})` : null;
+  const sex = facts.sex === "F" ? (pet ? "hembra" : "femenino") : facts.sex === "M" ? (pet ? "macho" : "masculino") : "no registrado";
   const age = facts.age === null ? "no registrada" : `${facts.age} años`;
   const present = new Map<CategoryKey, string[]>();
   for (const section of sections) {
@@ -115,7 +117,7 @@ export function dictationUserTurn({ transcript, facts, today, now, sections }: {
     if (names.length) present.set(section.category, [...(present.get(section.category) ?? []), ...names]);
   }
   const inReport = present.size ? [...present].map(([category, names]) => `- ${category}: ${names.join(", ")}`).join("\n") : "(ninguna todavía)";
-  return `Paciente: sexo ${sex}, edad ${age}.
+  return `Paciente: ${pet ? `${pet}, ` : ""}sexo ${sex}, edad ${age}.
 Hoy es ${today}; son las ${now} (hora de la clínica).
 Pruebas que el informe ya tiene:
 ${inReport}

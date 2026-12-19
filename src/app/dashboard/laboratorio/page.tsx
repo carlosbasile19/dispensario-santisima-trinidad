@@ -6,12 +6,14 @@ import { ActionForm, Field, SubmitButton } from "@/components/crm/forms";
 import { Pagination } from "@/components/crm/pagination";
 import { SearchForm } from "@/components/crm/search-form";
 import { Icon, type IconName } from "@/components/crm/icons";
+import { PetMark } from "@/components/crm/pet-mark";
 import { inputClass } from "@/components/crm/styles";
 import { Avatar, Badge, Card, CardHeader, EmptyState, FormSkeleton, PageHeader, RowsSkeleton, Skeleton, td, th } from "@/components/crm/ui";
 import { formatDay, isUuid, localDay, param } from "@/lib/crm/clinic";
 import { PAGE_SIZE, pageHref, pageNumber } from "@/lib/crm/pagination";
+import { ownerName, speciesLine } from "@/lib/crm/pets";
 import { getViewer, type Viewer } from "@/lib/crm/viewer";
-import { countLabReports, getLabSettings, listLabReports } from "@/lib/lab/data";
+import { countLabReports, getLabSettings, listLabReports, type ReportListItem } from "@/lib/lab/data";
 import { documentOf } from "@/lib/lab/format";
 import { reportNumber } from "@/lib/lab/report";
 import { SIGNATURE_BUCKET } from "@/lib/lab/signature";
@@ -129,7 +131,7 @@ async function Reports({ searchParams, viewer }: { searchParams: PageProps<"/das
           ))}
         </nav>
         <div className="mb-3 w-full sm:w-auto">
-          <SearchForm path="/dashboard/laboratorio" query={query} filters={{ estado: tab, paciente: patientId ?? "" }} placeholder="Paciente o cédula" label="Buscar por paciente" />
+          <SearchForm path="/dashboard/laboratorio" query={query} filters={{ estado: tab, paciente: patientId ?? "" }} placeholder="Paciente, mascota o cédula" label="Buscar por paciente" />
         </div>
       </div>
 
@@ -142,10 +144,10 @@ async function Reports({ searchParams, viewer }: { searchParams: PageProps<"/das
             return (
               <li key={r.id}>
                 <Link href={`/dashboard/laboratorio/${r.id}`} className="flex items-start gap-3.5 px-4 py-3.5 active:bg-cream sm:px-5">
-                  <Avatar name={r.patient ? `${r.patient.first_name} ${r.patient.last_name}` : "P"} />
+                  {r.patient?.kind === "pet" ? <PetMark /> : <Avatar name={r.patient ? `${r.patient.first_name} ${r.patient.last_name}` : "P"} />}
                   <span className="min-w-0 flex-1 leading-tight">
                     <span className="flex items-center justify-between gap-3">
-                      <span className="truncate font-medium">{r.patient ? `${r.patient.last_name}, ${r.patient.first_name}` : "Paciente"}</span>
+                      <span className="truncate font-medium">{listName(r.patient)}</span>
                       {r.status === "final" ? <Badge tone="teal">Validado</Badge> : <Badge tone="outline">Borrador</Badge>}
                     </span>
                     <span className="mt-1 block truncate text-[13px] text-muted">
@@ -194,7 +196,7 @@ async function Reports({ searchParams, viewer }: { searchParams: PageProps<"/das
             </thead>
             <tbody className="divide-y divide-line">
               {reports.map((r) => {
-                const name = r.patient ? `${r.patient.last_name}, ${r.patient.first_name}` : "Paciente";
+                const name = listName(r.patient);
                 const shown = r.summary.slice(0, 3);
                 return (
                   <tr key={r.id} className="group hover:bg-cream">
@@ -205,10 +207,14 @@ async function Reports({ searchParams, viewer }: { searchParams: PageProps<"/das
                     </td>
                     <td className={td}>
                       <Link href={`/dashboard/laboratorio/${r.id}`} className="flex items-center gap-3 font-medium group-hover:text-teal">
-                        <Avatar name={r.patient ? `${r.patient.first_name} ${r.patient.last_name}` : "P"} size="sm" />
+                        {r.patient?.kind === "pet" ? <PetMark size="sm" /> : <Avatar name={r.patient ? `${r.patient.first_name} ${r.patient.last_name}` : "P"} size="sm" />}
                         <span className="min-w-0">
                           <span className="block truncate">{name}</span>
-                          {r.patient && <span className="block text-[12px] font-normal text-muted">{documentOf(r.patient) ?? "Sin cédula"}</span>}
+                          {r.patient && (
+                            <span className="block text-[12px] font-normal text-muted">
+                              {r.patient.kind === "pet" ? `${speciesLine(r.patient)} · de ${ownerName(r.patient)}` : (documentOf(r.patient) ?? "Sin cédula")}
+                            </span>
+                          )}
                         </span>
                       </Link>
                     </td>
@@ -266,7 +272,7 @@ async function Reports({ searchParams, viewer }: { searchParams: PageProps<"/das
           }
         >
           {query
-            ? "Busca por nombre, apellido o número de cédula."
+            ? "Busca por nombre, apellido o número de cédula. Una mascota, por su nombre o el de su propietario."
             : viewer.permissions.labReports
               ? "Elige al paciente, agrega sus exámenes y carga los resultados: el informe se guarda solo mientras escribes."
               : "Aquí aparecerán los informes cuando el laboratorio los prepare."}
@@ -276,6 +282,10 @@ async function Reports({ searchParams, viewer }: { searchParams: PageProps<"/das
     </Card>
   );
 }
+
+/** "Pérez, María" for a person; a pet by its own name, "Max". */
+const listName = (patient: ReportListItem["patient"]) =>
+  !patient ? "Paciente" : patient.kind === "pet" ? patient.first_name : `${patient.last_name}, ${patient.first_name}`;
 
 /** A link to the stored signature image for the preview, valid for an hour. */
 async function signatureLink(path: string | null | undefined) {

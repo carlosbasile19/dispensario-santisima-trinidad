@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 
 import { localDay, localTime } from "@/lib/crm/clinic";
+import { reportPet } from "@/lib/crm/pets";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/database.types";
 import { patientFacts, type PatientFacts } from "./reference";
@@ -15,14 +16,41 @@ type Status = Database["public"]["Enums"]["lab_report_status"];
 
 const REPORT_FIELDS =
   "id, number, status, revision, patient_id, appointment_id, patient_type, sampled_at, requested_by, notes, sections, summary, patient_snapshot, signer, finalized_at, finalized_by, reopened_at, reopen_reason, created_by, created_at, updated_at";
-const PATIENT_FIELDS = "id, first_name, last_name, id_type, id_number, birth_date, sex, phone, phone_e164, whatsapp_consent";
+const PET_FIELDS = "kind, species, breed, owner_first_name, owner_last_name, owner_id_type, owner_id_number";
+const PATIENT_FIELDS = `id, first_name, last_name, id_type, id_number, birth_date, sex, phone, phone_e164, whatsapp_consent, ${PET_FIELDS}`;
 
+/** Today's record of the report's patient. A pet's phone and consent are its owner's. */
 export type LabPatient = ReportPatient & {
   id: string;
   phone: string | null;
   phone_e164: string | null;
   whatsapp_consent: boolean | null;
 };
+
+/** The patient row as the select returns it. */
+type PatientRow = Omit<LabPatient, "pet"> & {
+  kind: string;
+  species: string | null;
+  breed: string | null;
+  owner_first_name: string | null;
+  owner_last_name: string | null;
+  owner_id_type: string | null;
+  owner_id_number: string | null;
+};
+
+const livePatientOf = (row: PatientRow): LabPatient => ({
+  id: row.id,
+  first_name: row.first_name,
+  last_name: row.last_name,
+  id_type: row.id_type,
+  id_number: row.id_number,
+  birth_date: row.birth_date,
+  sex: row.sex,
+  phone: row.phone,
+  phone_e164: row.phone_e164,
+  whatsapp_consent: row.whatsapp_consent,
+  pet: reportPet(row),
+});
 
 export type LabReport = {
   id: string;
@@ -60,6 +88,8 @@ const asPatient = (value: unknown): ReportPatient | null => {
     id_number: text("id_number"),
     birth_date: text("birth_date"),
     sex: text("sex"),
+    // A pet's copy carries its species and owner (reports validated before Mascotas have none).
+    pet: reportPet(p),
   };
 };
 
@@ -71,14 +101,14 @@ const asSigner = (value: unknown): ReportSigner | null => {
   return name ? { name, title: text("title") ?? "", id_number: text("id_number"), registry: text("registry"), college: text("college") } : null;
 };
 
-type Row = Database["public"]["Tables"]["lab_reports"]["Row"] & { patients: LabPatient | null };
+type Row = Database["public"]["Tables"]["lab_reports"]["Row"] & { patients: PatientRow | null };
 
 function toReport(row: Row): LabReport {
-  const live = row.patients;
+  const live = row.patients ? livePatientOf(row.patients) : null;
   const snapshot = row.status === "final" ? asPatient(row.patient_snapshot) : null;
   const patient: ReportPatient = snapshot ??
     (live
-      ? { first_name: live.first_name, last_name: live.last_name, id_type: live.id_type, id_number: live.id_number, birth_date: live.birth_date, sex: live.sex }
+      ? { first_name: live.first_name, last_name: live.last_name, id_type: live.id_type, id_number: live.id_number, birth_date: live.birth_date, sex: live.sex, pet: live.pet }
       : { first_name: "Paciente", last_name: "", id_type: null, id_number: null, birth_date: null, sex: null });
   const sampledDay = localDay(row.sampled_at);
   const patientType = (PATIENT_TYPES as readonly string[]).includes(row.patient_type) ? (row.patient_type as PatientType) : "contado";
@@ -123,6 +153,32 @@ export const getLabReport = cache(async (id: string) => {
   return data ? toReport(data as unknown as Row) : null;
 });
 
+/**
+ * What a pet's report starts its rows with: for each catalog test, the
+ * reference typed on the newest validated reports of pets of the same
+ * species (see withPetReferences). Only reports the member sees count.
+ */
+export async function petReferences(species: string, exceptReport: string): Promise<Record<string, string>> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("lab_reports")
+    .select("sections, patients!inner(species)")
+    .eq("status", "final")
+    .eq("patients.species", species)
+    .neq("id", exceptReport)
+    .order("finalized_at", { ascending: false })
+    .limit(20);
+  const references: Record<string, string> = {};
+  for (const report of data ?? []) {
+    for (const section of storedSections(report.sections)) {
+      for (const row of section.rows) {
+        if (row.test && row.refText.trim() && !(row.test in references)) references[row.test] = row.refText;
+      }
+    }
+  }
+  return references;
+}
+
 export type LabSettings = Database["public"]["Tables"]["lab_settings"]["Row"];
 
 export const getLabSettings = cache(async (): Promise<LabSettings | null> => {
@@ -165,7 +221,18 @@ export type ReportListItem = {
   sampledAt: string;
   updatedAt: string;
   finalizedAt: string | null;
-  patient: { id: string; first_name: string; last_name: string; id_type: string | null; id_number: string | null } | null;
+  patient: {
+    id: string;
+    first_name: string;
+    last_name: string;
+    id_type: string | null;
+    id_number: string | null;
+    kind: string;
+    species: string | null;
+    breed: string | null;
+    owner_first_name: string | null;
+    owner_last_name: string | null;
+  } | null;
   delivered: string[];
   /** How far the report got on WhatsApp: its best send ("read" beats "delivered"…), or a failure. */
   whatsApp: "sending" | "sent" | "delivered" | "read" | "failed" | null;
@@ -195,7 +262,7 @@ export async function listLabReports({ status, patientId, search = "", limit = 5
     .rpc("search_lab_reports_page", {
       query: search, report_status: status, patient: patientId, page_offset: offset, page_size: limit,
     })
-    .select("id, number, status, revision, summary, sampled_at, updated_at, finalized_at, patients(id, first_name, last_name, id_type, id_number), lab_report_deliveries(channel, status)");
+    .select("id, number, status, revision, summary, sampled_at, updated_at, finalized_at, patients(id, first_name, last_name, id_type, id_number, kind, species, breed, owner_first_name, owner_last_name), lab_report_deliveries(channel, status)");
   if (error) throw new Error("No se pudieron cargar los informes de laboratorio.");
   return (data ?? []).map(
     (row): ReportListItem => ({

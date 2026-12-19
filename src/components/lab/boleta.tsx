@@ -1,11 +1,12 @@
 import Image from "next/image";
 
 import { BioanalisisLogo } from "@/components/service-logo";
+import { SPECIES_INFO, isSpecies, ownerDocument, ownerName, petSexShort, subjectName } from "@/lib/crm/pets";
 import { LAB_INFO } from "@/lib/lab/config";
-import { clockTime, dayShort, documentOf, fullName, stampDay, stampTime } from "@/lib/lab/format";
+import { clockTime, dayShort, documentOf, stampDay, stampTime } from "@/lib/lab/format";
 import { FLAG_INFO, flagFor, formatAge, referenceLines, type PatientFacts } from "@/lib/lab/reference";
 import { PATIENT_TYPE_LABEL, groupRows, printedSections, reportNumber } from "@/lib/lab/report";
-import type { ReportContent, ReportPatient, ReportRow, ReportSection, ReportSigner } from "@/lib/lab/types";
+import type { ReportContent, ReportPatient, ReportPet, ReportRow, ReportSection, ReportSigner } from "@/lib/lab/types";
 import mark from "../../../public/images/brand/mark.png";
 import { FitSheet } from "./fit-sheet";
 
@@ -332,8 +333,31 @@ function PanelLine({ line, facts, fluid = false }: { line: Line; facts: PatientF
   );
 }
 
+/**
+ * A pet's strip: the species where a person's cédula goes ("Canino"; another
+ * species, what was typed) and the breed after its name ("MAX · POODLE").
+ */
+function petCells(patient: ReportPatient, pet: ReportPet) {
+  const other = !isSpecies(pet.species) || pet.species === "otro";
+  return {
+    species: other ? (pet.breed ?? "Otra especie") : SPECIES_INFO[pet.species as keyof typeof SPECIES_INFO].formal,
+    name: !other && pet.breed ? `${patient.first_name} · ${pet.breed}` : patient.first_name,
+  };
+}
+
+/** The line under the strip: a pet's owner, and the doctor who asked for the exams. */
+function requestLine(patient: ReportPatient, requestedBy: string) {
+  const pet = patient.pet;
+  const document = pet ? ownerDocument(pet) : null;
+  return [pet && `Propietario: ${ownerName(pet)}${document ? ` (${document})` : ""}`, requestedBy && `Médico solicitante: ${requestedBy}`]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 function Header({ report, page, pages, fluid = false }: { report: BoletaReport; page: number; pages: number; fluid?: boolean }) {
   const { patient, content } = report;
+  const pet = patient.pet ? petCells(patient, patient.pet) : null;
+  const request = requestLine(patient, content.requestedBy);
   return (
     <header className="shrink-0">
       <div className="flex items-start justify-between gap-4">
@@ -371,25 +395,25 @@ function Header({ report, page, pages, fluid = false }: { report: BoletaReport; 
       </div>
       <p className="mt-1.5 border-t-2 border-black pt-[2px] text-center text-[10px] font-semibold tracking-[0.08em] uppercase">Datos del paciente</p>
       <div className="grid grid-cols-[1.1fr_2.6fr_0.55fr_0.75fr_1fr_0.9fr] gap-x-1.5 border-t border-black/60 pt-[2px] text-[8px] uppercase">
-        <span>Cédula</span>
-        <span>Nombre</span>
+        <span>{pet ? "Especie" : "Cédula"}</span>
+        <span>{pet ? "Mascota" : "Nombre"}</span>
         <span>Sexo</span>
         <span>Edad</span>
         <span>Fecha / muestra</span>
         <span>Hora / muestra</span>
-        <Box fluid={fluid}>{documentOf(patient) ?? "—"}</Box>
+        <Box fluid={fluid}>{pet ? pet.species : (documentOf(patient) ?? "—")}</Box>
         <Box fluid={fluid} className={`uppercase ${fluid ? "font-semibold" : "font-medium"}`}>
-          {fullName(patient)}
+          {pet ? pet.name : subjectName(patient)}
         </Box>
-        <Box fluid={fluid}>{patient.sex ?? "—"}</Box>
+        <Box fluid={fluid}>{(pet ? petSexShort(patient.sex) : patient.sex) ?? "—"}</Box>
         <Box fluid={fluid}>{formatAge(patient.birth_date, content.sampledDay) ?? "—"}</Box>
         <Box fluid={fluid}>{dayShort(content.sampledDay)}</Box>
         <Box fluid={fluid}>{clockTime(content.sampledTime)}</Box>
       </div>
       {fluid ? (
-        content.requestedBy && <p className="mt-1 text-[8.5px] leading-[13px]">Médico solicitante: {content.requestedBy}</p>
+        request && <p className="mt-1 text-[8.5px] leading-[13px]">{request}</p>
       ) : (
-        <p className="mt-1 h-[13px] truncate text-[8.5px] leading-[13px]">{content.requestedBy ? `Médico solicitante: ${content.requestedBy}` : ""}</p>
+        <p className="mt-1 h-[13px] truncate text-[8.5px] leading-[13px]">{request}</p>
       )}
     </header>
   );
@@ -530,7 +554,8 @@ export function Portada({ report, large = false }: { report: BoletaReport; large
       <p className={`${t.gap} font-serif ${t.legal} italic`}>{LAB_INFO.legalName}</p>
       <p className={`mt-1 ${t.caps} tracking-[0.14em] uppercase`}>{LAB_INFO.name}</p>
       <p className={`${t.space} ${t.caps} tracking-[0.14em] uppercase`}>Paciente</p>
-      <p className={`mt-1 ${t.name} font-semibold uppercase`}>{fullName(report.patient)}</p>
+      <p className={`mt-1 ${t.name} font-semibold uppercase`}>{subjectName(report.patient)}</p>
+      {report.patient.pet && <p className={`mt-1 ${t.caps} tracking-[0.08em] uppercase`}>Propietario: {ownerName(report.patient.pet)}</p>}
       <p className={`mt-1 font-mono ${t.number}`}>Nº {reportNumber(report.number)}</p>
       <p className={`mt-auto w-full rounded-md border border-black/70 px-2 py-[3px] ${t.address}`}>
         {LAB_INFO.address}. Tlf.: {LAB_INFO.phones.join(" · ")}

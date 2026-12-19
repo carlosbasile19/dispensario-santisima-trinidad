@@ -184,6 +184,22 @@ export type ReportPatient = {
   id_number: string | null;
   birth_date: string | null;
   sex: string | null;
+  /** A pet (Mascotas): its species and owner. Absent or null for a person. */
+  pet?: ReportPet | null;
+};
+
+/**
+ * What a report about a pet adds: the species and breed it prints, and the
+ * owner, whose cédula opens the PDF sent by WhatsApp. The pet's first_name
+ * is its name; its last_name is the owner's.
+ */
+export type ReportPet = {
+  species: string;
+  breed: string | null;
+  owner_first_name: string;
+  owner_last_name: string;
+  owner_id_type: string | null;
+  owner_id_number: string | null;
 };
 
 /**
