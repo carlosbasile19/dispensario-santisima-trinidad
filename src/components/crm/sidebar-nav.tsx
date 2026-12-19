@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-import type { NavGroup } from "@/lib/crm/roles";
+import { activeNavHref, type NavGroup } from "@/lib/crm/roles";
 import { Icon } from "./icons";
 
 // Sidebar links. On a tablet held upright the sidebar is a narrow rail: each
@@ -11,8 +11,7 @@ import { Icon } from "./icons";
 // (Phones use the tab bar in phone-nav.tsx.)
 export function SidebarNav({ groups }: { groups: NavGroup[] }) {
   const pathname = usePathname();
-  const isActive = (href: string) =>
-    href === "/dashboard" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
+  const current = activeNavHref(groups.flatMap((group) => group.items), pathname);
 
   return (
     <nav aria-label="Secciones" className="flex flex-col gap-2 lg:gap-6">
@@ -22,7 +21,7 @@ export function SidebarNav({ groups }: { groups: NavGroup[] }) {
             {group.title}
           </p>
           {group.items.map((item) => {
-            const active = isActive(item.href);
+            const active = item.href === current;
             return (
               <Link
                 key={item.href}

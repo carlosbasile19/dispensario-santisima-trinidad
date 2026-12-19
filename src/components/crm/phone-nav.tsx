@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useRef } from "react";
 
 import { signOut } from "@/app/(auth)/login/actions";
-import type { NavGroup, NavItem } from "@/lib/crm/roles";
+import { activeNavHref, type NavGroup, type NavItem } from "@/lib/crm/roles";
 import { Icon } from "./icons";
 import { Avatar } from "./ui";
 
@@ -32,10 +32,9 @@ export function PhoneNav({
   const sheet = useRef<HTMLDialogElement>(null);
   const pressedOnBackdrop = useRef(false);
 
-  const isActive = (href: string) =>
-    href === "/dashboard" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
-
   const items = groups.flatMap((group) => group.items);
+  const current = activeNavHref(items, pathname);
+  const isActive = (href: string) => href === current;
   const tabs = TABS.map((href) => items.find((item) => item.href === href)).filter((item): item is NavItem => Boolean(item));
   const more = groups
     .map((group) => ({ ...group, items: group.items.filter((item) => !TABS.includes(item.href) && item.href !== ACCOUNT) }))
