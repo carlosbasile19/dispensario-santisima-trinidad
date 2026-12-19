@@ -27,6 +27,9 @@ export function rateOrigin(rate: RateInfo) {
   if (rate.fecha_valor && rate.fecha_valor < rate.rate_date) {
     return `Automática · ${from} · la del ${formatDay(rate.fecha_valor, "short")} (sin tasa propia: fin de semana o feriado)`;
   }
+  if (rate.fecha_valor && rate.fecha_valor > rate.rate_date) {
+    return `Automática · ${from} · la del ${formatDay(rate.fecha_valor, "short")}, ya publicada (sin tasa propia: fin de semana o feriado; se usa la más alta)`;
+  }
   return `Automática · ${from}`;
 }
 

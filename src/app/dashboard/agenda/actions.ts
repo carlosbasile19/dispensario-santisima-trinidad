@@ -360,6 +360,11 @@ export async function fetchBcvRate(): Promise<FormState> {
   if (today.result === "kept_manual") {
     return { message: `El BCV publica Bs. ${today.rate} para hoy; se mantiene la tasa cargada a mano. Corrígela si hace falta.` };
   }
+  if (today.fechaValor > report.today) {
+    return {
+      message: `Tasa de hoy: Bs. ${today.rate}, la del ${formatDay(today.fechaValor, "short")}, que el BCV ya publicó. Hoy no tiene tasa propia y se usa la más alta.`,
+    };
+  }
   const next = report.published && report.published.day > report.today ? report.published : null;
   return {
     message: `Tasa BCV de hoy: Bs. ${today.rate}.${next ? ` Ya está publicada la del ${formatDay(next.day, "short")}: Bs. ${next.rate}.` : ""}`,
