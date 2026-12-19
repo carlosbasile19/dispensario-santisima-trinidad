@@ -12,18 +12,42 @@ import mark from "../../../public/images/brand/mark.png";
 // templates print it (header, Nº de examen, the patient strip, one table
 // per exam, the bioanalyst's signature and the address box), only cleaner.
 //
-// Results are laid out in half-sheet panels. Two panels share a Letter or
-// A4 sheet, which is folded in half with the results inside; the portada
-// (cover) prints on the back of the first sheet. "Media carta" prints one
-// panel per half-letter page. Panels are measured in inches, so what is on
-// screen is what comes out of the printer.
+// Oficio, the default, is for the clinic's printer, which prints on one side
+// only: the whole boleta on one oficio sheet (8.5 × 13 in, Venezuela's
+// size), folded in half once printed. A report too long for one sheet goes
+// on a second one, with its own header. Nothing prints on the back.
+//
+// The other papers lay results out in half-sheet panels. Two panels share a
+// Letter or A4 sheet, which is folded in half with the results inside; the
+// portada (cover) prints on the back of the first sheet, so it needs a
+// printer that prints both sides. "Media carta" prints one panel per
+// half-letter page. Sizes are in inches, so what is on screen is what comes
+// out of the printer.
 
-export type Paper = "carta" | "a4" | "media";
+export type Paper = "oficio" | "carta" | "a4" | "media";
 
-export const PAPERS: Record<Paper, { label: string; hint: string; width: string; height: string; panel: number }> = {
-  carta: { label: "Carta", hint: "Dos boletas por hoja, para doblar", width: "8.5in", height: "11in", panel: 5.5 },
-  a4: { label: "A4", hint: "Dos boletas por hoja, para doblar", width: "210mm", height: "297mm", panel: 5.846 },
-  media: { label: "Media carta", hint: "Una boleta por hoja", width: "8.5in", height: "5.5in", panel: 5.5 },
+export const DEFAULT_PAPER: Paper = "oficio";
+
+type PaperSpec = {
+  label: string;
+  hint: string;
+  width: string;
+  height: string;
+  /** Height of one boleta, in inches. */
+  panel: number;
+  /** Boletas on one sheet: 2 share it, folded between them. */
+  perSheet: 1 | 2;
+  /** Fold marks at mid-height. */
+  fold: boolean;
+  /** Whether the portada can be printed with it. */
+  cover: boolean;
+};
+
+export const PAPERS: Record<Paper, PaperSpec> = {
+  oficio: { label: "Oficio", hint: "Una boleta por hoja, a una cara, para doblar", width: "8.5in", height: "13in", panel: 13, perSheet: 1, fold: true, cover: false },
+  carta: { label: "Carta", hint: "Dos boletas por hoja, para doblar", width: "8.5in", height: "11in", panel: 5.5, perSheet: 2, fold: true, cover: true },
+  a4: { label: "A4", hint: "Dos boletas por hoja, para doblar", width: "210mm", height: "297mm", panel: 5.846, perSheet: 2, fold: true, cover: true },
+  media: { label: "Media carta", hint: "Una boleta por hoja", width: "8.5in", height: "5.5in", panel: 5.5, perSheet: 1, fold: false, cover: true },
 };
 
 export type BoletaReport = {
@@ -70,7 +94,7 @@ const isSentence = (row: ReportRow, facts: PatientFacts) => row.kind === "text" 
 const isPair = (row: ReportRow, facts: PatientFacts) =>
   row.kind !== "number" && !row.unit && !row.method && referenceLines(row, facts).length === 0 && row.value.length <= 26;
 
-/** The report's lines, split into panels that fit half a sheet. */
+/** The report's lines, split into panels that fit one boleta of the paper. */
 export function paginate(content: ReportContent, facts: PatientFacts, paper: Paper): Line[][] {
   const capacity = (PAPERS[paper].panel - CHROME) * PX;
   const panels: Line[][] = [[]];
@@ -359,29 +383,36 @@ export function Portada({ report }: { report: BoletaReport }) {
   );
 }
 
-/** Tick marks at both edges of the fold line. */
-function FoldMarks() {
+/**
+ * Tick marks at both edges of the fold line, inside the side margins. The
+ * "doblar aquí" label (screen only) sits between two half-sheet boletas; on a
+ * single boleta the fold crosses the results, so it is left out.
+ */
+function FoldMarks({ label }: { label: boolean }) {
   return (
     <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-between">
       <span className="h-px w-[0.28in] bg-black/40" />
-      <span className="text-[7px] tracking-[0.2em] text-black/35 uppercase print:hidden">doblar aquí</span>
+      {label && <span className="text-[7px] tracking-[0.2em] text-black/35 uppercase print:hidden">doblar aquí</span>}
       <span className="h-px w-[0.28in] bg-black/40" />
     </div>
   );
 }
 
 /**
- * Every printed page of the boleta, in order. Folded papers: the front of
- * each sheet (two panels), and with `cover` the back of the first one.
+ * Every printed page of the boleta, in order. Two boletas per sheet: the
+ * front of each sheet, and with `cover` the back of the first one. One per
+ * sheet: the portada first when asked for (never on oficio), then one sheet
+ * per boleta.
  */
 export function BoletaPages({ report, paper, cover }: { report: BoletaReport; paper: Paper; cover: boolean }) {
   const panels = paginate(report.content, report.facts, paper);
   const pages = panels.length;
   const size = PAPERS[paper];
+  const withCover = cover && size.cover;
   const sheet = (key: string, children: React.ReactNode, fold = false) => (
     <div key={key} className="boleta-sheet relative bg-white" style={{ width: size.width, height: size.height }}>
       {children}
-      {fold && <FoldMarks />}
+      {fold && <FoldMarks label={size.perSheet === 2} />}
     </div>
   );
   const half = (key: string, children: React.ReactNode) => (
@@ -390,11 +421,11 @@ export function BoletaPages({ report, paper, cover }: { report: BoletaReport; pa
     </div>
   );
 
-  if (paper === "media") {
+  if (size.perSheet === 1) {
     return (
       <>
-        {cover && sheet("cover", <Portada report={report} />)}
-        {panels.map((lines, i) => sheet(`p${i}`, <BoletaPanel report={report} lines={lines} page={i + 1} pages={pages} />))}
+        {withCover && sheet("cover", <Portada report={report} />)}
+        {panels.map((lines, i) => sheet(`p${i}`, <BoletaPanel report={report} lines={lines} page={i + 1} pages={pages} />, size.fold))}
       </>
     );
   }
@@ -411,14 +442,16 @@ export function BoletaPages({ report, paper, cover }: { report: BoletaReport; pa
         true,
       ),
     );
-    if (cover && i === 0) out.push(sheet("cover", <>{half("a", <Portada report={report} />)}</>));
+    if (withCover && i === 0) out.push(sheet("cover", <>{half("a", <Portada report={report} />)}</>));
   }
   return <>{out}</>;
 }
 
 /** How many sheets of paper a printing takes. */
-export function sheetCount(report: BoletaReport, paper: Paper) {
+export function sheetCount(report: BoletaReport, paper: Paper, cover: boolean) {
   const panels = paginate(report.content, report.facts, paper).length;
-  return paper === "media" ? panels : Math.ceil(panels / 2);
+  const size = PAPERS[paper];
+  // On two-per-sheet papers the portada goes on the back of the first sheet.
+  return size.perSheet === 1 ? panels + (cover && size.cover ? 1 : 0) : Math.ceil(panels / 2);
 }
 
