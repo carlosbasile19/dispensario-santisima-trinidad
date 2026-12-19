@@ -7,7 +7,7 @@ import { inputClass } from "@/components/crm/styles";
 import { CATEGORY, DIFFERENTIAL_TESTS, TESTS } from "@/lib/lab/catalog";
 import { FORMULAS, estimateHemoglobin } from "@/lib/lab/formulas";
 import { formatNumber, parseResult } from "@/lib/lab/numbers";
-import { FLAG_INFO, autoFlag, flagFor, referenceLines, type PatientFacts } from "@/lib/lab/reference";
+import { FLAG_INFO, autoFlag, checkable, flagFor, referenceLines, type PatientFacts } from "@/lib/lab/reference";
 import { customRow, groupRows, rowFromTest } from "@/lib/lab/report";
 import type { Flag, FlagOverride, ReportRow, ReportSection, ResultKind } from "@/lib/lab/types";
 import { PopoverMenu } from "./popover-menu";
@@ -42,6 +42,7 @@ type Values = Map<string, string>;
 export function SectionEditor({
   section,
   facts,
+  pet = false,
   values,
   onChange,
   onRemove,
@@ -51,6 +52,8 @@ export function SectionEditor({
 }: {
   section: ReportSection;
   facts: PatientFacts;
+  /** A pet's report: the catalog's references, which are for people, are not offered. */
+  pet?: boolean;
   /** Every result of the report by test, for suggestions across sections. */
   values: Values;
   onChange: (section: ReportSection) => void;
@@ -126,6 +129,7 @@ export function SectionEditor({
                 key={row.id}
                 row={row}
                 facts={facts}
+                pet={pet}
                 values={values}
                 highlight={highlight === row.id}
                 flash={flashed?.has(row.id) ?? false}
@@ -194,6 +198,7 @@ const KIND_LABEL: Record<ResultKind, string> = { number: "Número", option: "Res
 function RowEditor({
   row,
   facts,
+  pet,
   values,
   highlight,
   flash,
@@ -202,6 +207,7 @@ function RowEditor({
 }: {
   row: ReportRow;
   facts: PatientFacts;
+  pet: boolean;
   values: Values;
   highlight: boolean;
   flash: boolean;
@@ -213,7 +219,8 @@ function RowEditor({
   const flag = flagFor(row, facts);
   const auto = autoFlag(row, facts);
   const reference = referenceLines(row, facts);
-  const hasReference = reference.length > 0 || row.normal.length > 0;
+  // A pet's typed reference says "Normal" only when it is an interval the value was checked against.
+  const hasReference = pet ? checkable(row, facts) : reference.length > 0 || row.normal.length > 0;
   const shown: Flag | "N" | null = flag ?? (row.value.trim() && hasReference ? "N" : null);
   const options = test?.options ?? [];
   const label = row.label || "Prueba";
@@ -322,7 +329,7 @@ function RowEditor({
               <button type="button" onClick={() => setEditingRef(false)} className="text-[11px] font-medium text-teal hover:text-navy">
                 Listo
               </button>
-              {test && (
+              {test && !pet && (
                 <button
                   type="button"
                   onClick={() => {

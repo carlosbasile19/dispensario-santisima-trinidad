@@ -13,6 +13,7 @@ import {
   patientName,
 } from "@/lib/crm/clinic";
 import { formatUsd } from "@/lib/crm/money";
+import { petLine } from "@/lib/crm/pets";
 import { Icon } from "./icons";
 import { Badge } from "./ui";
 
@@ -51,7 +52,8 @@ export function AppointmentList({
         const status = STATUS_INFO[a.status];
         const balance = balances?.get(a.id);
         const dim = UNBILLED_STATUSES.includes(a.status);
-        const document = a.patient ? formatDocument(a.patient) : null;
+        const pet = a.patient?.kind === "pet";
+        const document = a.patient ? (pet ? petLine(a.patient) : formatDocument(a.patient)) : null;
         return (
           <li key={a.id}>
             <Link
@@ -69,7 +71,8 @@ export function AppointmentList({
 
               <div className="min-w-0">
                 <p className="truncate font-medium">
-                  {a.patient ? patientName(a.patient) : "Paciente"}
+                  {pet && <Icon name="paw" className="mr-1.5 inline size-4 align-[-2px] text-teal" />}
+                  {a.patient ? (pet ? a.patient.first_name : patientName(a.patient)) : "Paciente"}
                   {document && <span className="ml-2 text-[13px] font-normal text-muted">{document}</span>}
                 </p>
                 <ul className="mt-1.5 flex flex-wrap gap-1.5">

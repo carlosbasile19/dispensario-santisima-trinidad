@@ -79,17 +79,27 @@ export async function whatsAppReadiness(
     return { ready: false, reason: "Meta aún no aprueba la plantilla «Resultados de laboratorio» (Administración › WhatsApp).", fixable: "settings" };
   }
   const patient = report.livePatient;
-  if (!patient?.phone_e164) return { ready: false, reason: "El paciente no tiene un celular registrado.", fixable: "patient" };
+  // A pet's phone and consent are its owner's, who receives the results.
+  const pet = Boolean((patient ?? report.patient).pet);
+  const who = pet ? "El propietario" : "El paciente";
+  const whose = pet ? "del propietario" : "del paciente";
+  if (!patient?.phone_e164) return { ready: false, reason: `${who} no tiene un celular registrado.`, fixable: "patient" };
   const { data: reachable } = await admin.rpc("whatsapp_reachable", { phone: patient.phone_e164 });
-  if (!reachable) return { ready: false, reason: "El teléfono del paciente no es un celular que reciba WhatsApp.", fixable: "patient" };
+  if (!reachable) return { ready: false, reason: `El teléfono ${whose} no es un celular que reciba WhatsApp.`, fixable: "patient" };
   if (patient.whatsapp_consent !== true) {
-    return { ready: false, reason: "El paciente no ha aceptado recibir mensajes por WhatsApp (se registra en su ficha).", fixable: "patient" };
+    return {
+      ready: false,
+      reason: `${who} no ha aceptado recibir mensajes por WhatsApp (se registra en la ficha ${pet ? "de la mascota" : "del paciente"}).`,
+      fixable: "patient",
+    };
   }
   const key = keyOf(report);
   if (!key) {
     return {
       ready: false,
-      reason: "Falta la cédula o la fecha de nacimiento del paciente, que es la clave para abrir el PDF. Regístrala en su ficha.",
+      reason: pet
+        ? "Falta la cédula del propietario, que es la clave para abrir el PDF. Regístrala en la ficha de la mascota."
+        : "Falta la cédula o la fecha de nacimiento del paciente, que es la clave para abrir el PDF. Regístrala en su ficha.",
       fixable: "patient",
     };
   }
@@ -208,7 +218,8 @@ async function deliver(
       name: TEMPLATES.lab_results.name,
       language: TEMPLATE_LANGUAGE,
       params: labResultsParams({
-        firstName: report.patient.first_name,
+        // A pet's results go to its owner, who is the one greeted.
+        firstName: (report.livePatient ?? report.patient).pet?.owner_first_name ?? report.patient.first_name,
         sampledDay: report.content.sampledDay,
         keyHint: key.hint,
         signer: report.signer.name,

@@ -155,7 +155,7 @@ export const ROLE_ICON: Record<Role, IconName> = {
 export const roleOptions = () =>
   ROLES.map((role) => ({ value: role, label: ROLE_INFO[role].label, description: ROLE_INFO[role].description, icon: ROLE_ICON[role] }));
 
-export type NavIcon = "home" | "calendar" | "slots" | "patients" | "flask" | "ledger" | "building" | "chat" | "team" | "key" | "funnel" | "megaphone" | "globe" | "tag";
+export type NavIcon = "home" | "calendar" | "slots" | "patients" | "paw" | "flask" | "ledger" | "building" | "chat" | "team" | "key" | "funnel" | "megaphone" | "globe" | "tag";
 export type NavItem = { href: string; label: string; icon: NavIcon };
 export type NavGroup = { title: string; items: NavItem[] };
 
@@ -173,6 +173,8 @@ export function navFor(role: Role, features: readonly Feature[], platformAdmin =
   if (on("booking")) clinic.push({ href: "/dashboard/calendarios", label: p.schedule === "own" ? "Mi calendario" : "Calendarios", icon: "slots" });
   clinic.push({ href: "/dashboard/pacientes", label: "Pacientes", icon: "patients" });
   if (on("lab")) {
+    // Pets come for blood tests: Mascotas goes with the laboratory.
+    clinic.push({ href: "/dashboard/mascotas", label: "Mascotas", icon: "paw" });
     clinic.push({ href: "/dashboard/laboratorio", label: "Laboratorio", icon: "flask" });
     // Every member prepares quotes: the front desk tells patients what their exams cost.
     clinic.push({ href: "/dashboard/laboratorio/presupuesto", label: "Presupuesto", icon: "tag" });

@@ -74,7 +74,7 @@ export const getRecentRates = cache(async (upTo: string, limit = 10) => {
 
 const APPOINTMENT_FIELDS =
   "id, starts_at, starts_on, duration_minutes, status, notes, source, patient_notes, " +
-  "patient:patients(id, first_name, last_name, id_type, id_number, phone, birth_date), " +
+  "patient:patients(id, first_name, last_name, id_type, id_number, phone, birth_date, kind, species, breed, owner_first_name, owner_last_name), " +
   "items:appointment_items(id, service_id, professional_id, price_usd, list_price_usd, created_at, service:services(name, area))";
 
 /** An appointment with its patient and services, as the agenda shows it. */
@@ -97,6 +97,12 @@ export type Appointment = {
     id_number: string | null;
     phone: string | null;
     birth_date: string | null;
+    /** "pet" for a pet (Mascotas): its species and its owner. */
+    kind: string;
+    species: string | null;
+    breed: string | null;
+    owner_first_name: string | null;
+    owner_last_name: string | null;
   } | null;
   items: {
     id: string;

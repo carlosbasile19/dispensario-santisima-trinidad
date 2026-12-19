@@ -5,9 +5,12 @@ import { Suspense } from "react";
 
 import { ActionForm, SubmitButton } from "@/components/crm/forms";
 import { Icon } from "@/components/crm/icons";
+import { PetMark } from "@/components/crm/pet-mark";
 import { Avatar, Card, CardHeader, EmptyState, FormSkeleton, NoAccess, PageHeader, RowsSkeleton, Skeleton } from "@/components/crm/ui";
 import { addDays, ageOn, clinicToday, formatDay, formatDocument, formatTime, isUuid, localDay, param, patientName } from "@/lib/crm/clinic";
+import { ownerName, petSexLabel, speciesLine } from "@/lib/crm/pets";
 import { getViewer } from "@/lib/crm/viewer";
+import { formatAge } from "@/lib/lab/reference";
 import { createClient } from "@/lib/supabase/server";
 import { createLabReport } from "../actions";
 
@@ -28,7 +31,7 @@ export default async function NewLabReportPage({ searchParams }: PageProps<"/das
           </Link>
         }
         title="Nuevo informe"
-        description="Elige al paciente. Después agregas sus exámenes y cargas los resultados."
+        description="Elige al paciente o a la mascota. Después agregas sus exámenes y cargas los resultados."
       />
       <Suspense
         fallback={
@@ -48,13 +51,26 @@ async function Step({ searchParams }: { searchParams: PageProps<"/dashboard/labo
   const params = await searchParams;
   const patient = param(params.paciente);
   const visit = param(params.cita);
-  return isUuid(patient) ? <VisitStep patientId={patient} preselected={isUuid(visit) ? visit : null} /> : <PatientStep query={param(params.q)} />;
+  if (isUuid(patient)) return <VisitStep patientId={patient} preselected={isUuid(visit) ? visit : null} />;
+  const viewer = await getViewer();
+  return <PatientStep query={param(params.q)} canRegister={viewer.permissions.manageSchedule} />;
 }
 
-function PatientStep({ query }: { query: string }) {
+function PatientStep({ query, canRegister }: { query: string; canRegister: boolean }) {
   return (
     <Card>
-      <CardHeader title="1. Paciente" hint="Búscalo por nombre o cédula" />
+      <CardHeader
+        title="1. Paciente"
+        hint="Búscalo por nombre o cédula. Una mascota, por su nombre o el de su propietario."
+        action={
+          canRegister ? (
+            <Link href="/dashboard/mascotas/nueva?laboratorio=1" className="inline-flex items-center gap-1.5 text-[13px] font-medium text-teal hover:text-navy">
+              <Icon name="paw" className="size-4" />
+              Registrar mascota
+            </Link>
+          ) : undefined
+        }
+      />
       <form action="/dashboard/laboratorio/nuevo" className="flex gap-2 px-5 py-4">
         <input
           type="search"
@@ -89,7 +105,7 @@ async function PatientResults({ query }: { query: string }) {
   if (!query.trim()) {
     const { data: visits } = await supabase
       .from("appointments")
-      .select("id, starts_at, status, patients(id, first_name, last_name, id_type, id_number, birth_date)")
+      .select("id, starts_at, status, patients(id, first_name, last_name, id_type, id_number, birth_date, kind, species, breed, owner_first_name, owner_last_name)")
       .gte("starts_on", addDays(today, -1))
       .lte("starts_on", today)
       .not("status", "in", "(cancelled,no_show)")
@@ -112,7 +128,7 @@ async function PatientResults({ query }: { query: string }) {
   if (!results.length) {
     return (
       <EmptyState icon="patients" title="No hay pacientes con esa búsqueda">
-        Revisa la ortografía o busca por cédula. Los pacientes nuevos se registran en Pacientes.
+        Revisa la ortografía o busca por cédula. Los pacientes nuevos se registran en Pacientes, y las mascotas en Mascotas.
       </EmptyState>
     );
   }
@@ -123,7 +139,19 @@ async function PatientResults({ query }: { query: string }) {
   );
 }
 
-type PatientLike = { id: string; first_name: string; last_name: string; id_type: string | null; id_number: string | null; birth_date: string | null };
+type PatientLike = {
+  id: string;
+  first_name: string;
+  last_name: string;
+  id_type: string | null;
+  id_number: string | null;
+  birth_date: string | null;
+  kind: string;
+  species: string | null;
+  breed: string | null;
+  owner_first_name: string | null;
+  owner_last_name: string | null;
+};
 
 function PatientList({ patients, today }: { patients: PatientLike[]; today: string }) {
   return (
@@ -131,13 +159,16 @@ function PatientList({ patients, today }: { patients: PatientLike[]; today: stri
       {patients.map((p) => (
         <li key={p.id}>
           <Link href={`/dashboard/laboratorio/nuevo?paciente=${p.id}`} className="flex items-center gap-3 px-5 py-3 hover:bg-cream">
-            <Avatar name={patientName(p)} size="sm" />
+            {p.kind === "pet" ? <PetMark size="sm" /> : <Avatar name={patientName(p)} size="sm" />}
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-medium">
-                {p.last_name}, {p.first_name}
-              </span>
+              <span className="block truncate text-sm font-medium">{p.kind === "pet" ? p.first_name : `${p.last_name}, ${p.first_name}`}</span>
               <span className="block text-[13px] text-muted">
-                {[formatDocument(p) ?? "Sin cédula", p.birth_date ? `${ageOn(p.birth_date, today)} años` : null].filter(Boolean).join(" · ")}
+                {(p.kind === "pet"
+                  ? [speciesLine(p), p.birth_date ? formatAge(p.birth_date, today) : null, `de ${ownerName(p)}`]
+                  : [formatDocument(p) ?? "Sin cédula", p.birth_date ? `${ageOn(p.birth_date, today)} años` : null]
+                )
+                  .filter(Boolean)
+                  .join(" · ")}
               </span>
             </span>
             <Icon name="chevron-right" className="size-4 text-stone" />
@@ -151,7 +182,11 @@ function PatientList({ patients, today }: { patients: PatientLike[]; today: stri
 async function VisitStep({ patientId, preselected }: { patientId: string; preselected: string | null }) {
   const [supabase, today] = await Promise.all([createClient(), clinicToday()]);
   const [{ data: patient }, { data: visits }] = await Promise.all([
-    supabase.from("patients").select("id, first_name, last_name, id_type, id_number, birth_date, sex").eq("id", patientId).maybeSingle(),
+    supabase
+      .from("patients")
+      .select("id, first_name, last_name, id_type, id_number, birth_date, sex, kind, species, breed, owner_first_name, owner_last_name")
+      .eq("id", patientId)
+      .maybeSingle(),
     supabase
       .from("appointments")
       .select("id, starts_at, starts_on, status, appointment_items(services(name, area))")
@@ -183,11 +218,14 @@ async function VisitStep({ patientId, preselected }: { patientId: string; presel
         }
       />
       <div className="flex items-center gap-3 border-b border-line px-5 py-4">
-        <Avatar name={patientName(patient)} />
+        {patient.kind === "pet" ? <PetMark /> : <Avatar name={patientName(patient)} />}
         <div className="min-w-0">
-          <p className="truncate font-medium">{patientName(patient)}</p>
+          <p className="truncate font-medium">{patient.kind === "pet" ? patient.first_name : patientName(patient)}</p>
           <p className="text-[13px] text-muted">
-            {[formatDocument(patient) ?? "Sin cédula", patient.birth_date ? `${ageOn(patient.birth_date, today)} años` : null, patient.sex === "F" ? "Femenino" : patient.sex === "M" ? "Masculino" : null]
+            {(patient.kind === "pet"
+              ? [speciesLine(patient), patient.birth_date ? formatAge(patient.birth_date, today) : null, petSexLabel(patient.sex), `de ${ownerName(patient)}`]
+              : [formatDocument(patient) ?? "Sin cédula", patient.birth_date ? `${ageOn(patient.birth_date, today)} años` : null, patient.sex === "F" ? "Femenino" : patient.sex === "M" ? "Masculino" : null]
+            )
               .filter(Boolean)
               .join(" · ")}
           </p>

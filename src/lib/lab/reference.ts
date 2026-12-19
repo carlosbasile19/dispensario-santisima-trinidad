@@ -6,7 +6,12 @@
 import { formatNumber, parseResult } from "./numbers";
 import type { Flag, RefRule, ReportPatient, ReportRow, Sex } from "./types";
 
-export type PatientFacts = { sex: Sex | null; age: number | null };
+export type PatientFacts = {
+  sex: Sex | null;
+  age: number | null;
+  /** A pet: no catalog rules, and its typed references decide its flags (see typedRule). */
+  pet?: boolean;
+};
 
 /** Whole years between a birth date and a day, both "YYYY-MM-DD". */
 function yearsOn(birthDate: string, day: string) {
@@ -22,10 +27,10 @@ function monthsOn(birthDate: string, day: string) {
   return (y - by) * 12 + (m - bm) - (d < bd ? 1 : 0);
 }
 
-export function patientFacts(patient: Pick<ReportPatient, "sex" | "birth_date">, day: string): PatientFacts {
+export function patientFacts(patient: Pick<ReportPatient, "sex" | "birth_date" | "pet">, day: string): PatientFacts {
   const sex = patient.sex === "F" || patient.sex === "M" ? patient.sex : null;
   const age = patient.birth_date ? yearsOn(patient.birth_date, day) : null;
-  return { sex, age: age !== null && age >= 0 ? age : null };
+  return { sex, age: age !== null && age >= 0 ? age : null, ...(patient.pet ? { pet: true } : {}) };
 }
 
 /** "34 años", "1 año", "8 meses". */
@@ -104,13 +109,69 @@ export const answerKey = (text: string) =>
     .trim();
 
 /** The flag the reference gives a result, before any manual flag. */
-export function autoFlag(row: Pick<ReportRow, "value" | "kind" | "rules" | "normal">, facts: PatientFacts): Flag | null {
+type FlaggedRow = Pick<ReportRow, "value" | "kind" | "rules" | "normal"> & Partial<Pick<ReportRow, "refText">>;
+
+/**
+ * A reference typed as one plain interval, as a rule: "37 – 55", "37-55",
+ * "37 a 55", "Hasta 10", "≤ 10", "< 5", "Menor de 5", "Desde 2", "≥ 2",
+ * "> 2", "Mayor de 2", with or without a unit after it. Null for anything
+ * else (several lines, words, two intervals): that reference flags nothing.
+ */
+export function typedRule(refText: string): RefRule | null {
+  const text = refText.trim().toLowerCase().replace(/\s+/g, " ");
+  if (!text) return null;
+  const num = String.raw`(\d[\d.,]*)`;
+  const unit = String.raw`(?:\s*[^\d\s.,–—-][^\d]*)?`;
+  const read = (raw: string) => parseResult(raw);
+
+  const range = text.match(new RegExp(String.raw`^${num}\s*(?:–|—|-|a|al)\s*${num}${unit}$`));
+  if (range) {
+    const low = read(range[1]);
+    const high = read(range[2]);
+    return low !== null && high !== null && low <= high ? { low, high } : null;
+  }
+  const bound = text.match(new RegExp(String.raw`^(hasta|menor de|menor que|mayor de|mayor que|desde|<=|>=|<|>|≤|≥)\s*${num}${unit}$`));
+  if (!bound) return null;
+  const value = read(bound[2]);
+  if (value === null) return null;
+  switch (bound[1]) {
+    case "hasta":
+    case "<=":
+    case "≤":
+      return { high: value };
+    case "<":
+    case "menor de":
+    case "menor que":
+      return { below: value };
+    case "desde":
+    case ">=":
+    case "≥":
+      return { low: value };
+    default:
+      return { above: value };
+  }
+}
+
+/** The rules a row is checked against: its own, or for a pet the interval typed as its reference. */
+function rulesOf(row: FlaggedRow, facts: PatientFacts): readonly RefRule[] {
+  if (row.rules.length || !facts.pet || !row.refText) return row.rules;
+  const typed = typedRule(row.refText);
+  return typed ? [typed] : [];
+}
+
+/** Whether a reference decided the row's flag (so no flag means within it). */
+export function checkable(row: FlaggedRow, facts: PatientFacts) {
+  return rulesOf(row, facts).length > 0 || (row.normal.length > 0 && row.kind !== "number");
+}
+
+export function autoFlag(row: FlaggedRow, facts: PatientFacts): Flag | null {
   const value = row.value.trim();
   if (!value) return null;
 
+  const rules = rulesOf(row, facts);
   const number = row.kind === "text" ? null : parseResult(value);
-  if (number !== null && row.rules.length) {
-    const rule = ruleFor(row.rules, facts);
+  if (number !== null && rules.length) {
+    const rule = ruleFor(rules, facts);
     if (!rule) return null;
     if (rule.low !== undefined && number < rule.low) return "L";
     if (rule.high !== undefined && number > rule.high) return "H";
@@ -128,7 +189,7 @@ export function autoFlag(row: Pick<ReportRow, "value" | "kind" | "rules" | "norm
 }
 
 /** The row's flag: the manual one when set, otherwise the reference's. */
-export function flagFor(row: Pick<ReportRow, "value" | "kind" | "rules" | "normal" | "flag">, facts: PatientFacts): Flag | null {
+export function flagFor(row: FlaggedRow & Pick<ReportRow, "flag">, facts: PatientFacts): Flag | null {
   if (!row.value.trim()) return null;
   if (row.flag === "N") return null;
   if (row.flag) return row.flag;

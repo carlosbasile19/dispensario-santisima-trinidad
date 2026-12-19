@@ -4,7 +4,7 @@
 
 import { CATEGORIES, CATEGORY, PANEL, TESTS, categoryOrder, panelTests } from "./catalog";
 import { FORMULAS, applyFormulas } from "./formulas";
-import { flagFor, type PatientFacts } from "./reference";
+import { checkable, flagFor, type PatientFacts } from "./reference";
 import {
   PATIENT_TYPES,
   type CategoryKey,
@@ -115,6 +115,40 @@ export function addPanel(sections: ReportSection[], panel: PanelDef) {
   return next.map((s) => (s.category === panel.category ? { ...s, title: panel.sectionTitle as string } : s));
 }
 
+/**
+ * A pet's report never takes the catalog's reference intervals, which are
+ * for people. Catalog rows that were not in `before` take instead the
+ * reference typed for their test on the newest validated report of a pet of
+ * the same species (`references`, by test), or none: the bioanalyst types it,
+ * and the next report of that species starts with it.
+ *
+ * Nor does it take the clinic's estimates from the hematocrit alone (Hb, and
+ * VCM and HCM through an estimated red cell count): they are fitted to
+ * people, and a dog's VCM is not a person's. Those rows start typed and
+ * empty; CHCM (Hb × 100 / Hto) still computes, from the Hb typed. Run the
+ * formulas again afterwards.
+ */
+export function withPetReferences(sections: ReportSection[], before: ReportSection[], references: Readonly<Record<string, string>>) {
+  const known = new Set(before.flatMap((section) => section.rows.map((row) => row.id)));
+  let changed = false;
+  const next = sections.map((section) => {
+    if (section.rows.every((row) => known.has(row.id) || !row.test)) return section;
+    changed = true;
+    return {
+      ...section,
+      rows: section.rows.map((row) => {
+        if (known.has(row.id) || !row.test) return row;
+        const estimated = row.derive !== null && HUMAN_ESTIMATES.has(row.derive);
+        return { ...row, rules: [], refText: references[row.test] ?? "", ...(estimated ? { derive: null, value: "" } : {}) };
+      }),
+    };
+  });
+  return changed ? next : sections;
+}
+
+/** Formulas that estimate from the hematocrit with figures fitted to people. */
+const HUMAN_ESTIMATES: ReadonlySet<string> = new Set(["hemoglobina", "vcm", "hcm"]);
+
 /** Adds a catalog test on its own, to its category's section. */
 export const addTest = (sections: ReportSection[], key: string) => (TESTS[key] ? addTests(sections, TESTS[key].category, [key]) : sections);
 
@@ -133,6 +167,8 @@ export const panelIsIn = (sections: ReportSection[], key: string) => {
 export function tally(sections: ReportSection[], facts: PatientFacts) {
   let results = 0;
   let empty = 0;
+  /** Results within a reference (those with none are neither in nor out). */
+  let within = 0;
   const flagged: { section: ReportSection; row: ReportRow; flag: Flag }[] = [];
   for (const section of sections) {
     for (const row of section.rows) {
@@ -143,9 +179,10 @@ export function tally(sections: ReportSection[], facts: PatientFacts) {
       results++;
       const flag = flagFor(row, facts);
       if (flag) flagged.push({ section, row, flag });
+      else if (checkable(row, facts)) within++;
     }
   }
-  return { results, empty, flagged };
+  return { results, empty, flagged, within };
 }
 
 /** The sections as printed: only rows with a result, only sections with rows. */

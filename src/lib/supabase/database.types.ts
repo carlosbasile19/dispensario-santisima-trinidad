@@ -1316,6 +1316,13 @@ export type Database = {
           whatsapp_consent: boolean | null
           whatsapp_consent_at: string | null
           whatsapp_user_id: string | null
+          breed: string | null
+          kind: string
+          owner_first_name: string | null
+          owner_id_number: string | null
+          owner_id_type: string | null
+          owner_last_name: string | null
+          species: string | null
         }
         Insert: {
           clinic_id?: string
@@ -1338,6 +1345,13 @@ export type Database = {
           whatsapp_consent?: boolean | null
           whatsapp_consent_at?: string | null
           whatsapp_user_id?: string | null
+          breed?: string | null
+          kind?: string
+          owner_first_name?: string | null
+          owner_id_number?: string | null
+          owner_id_type?: string | null
+          owner_last_name?: string | null
+          species?: string | null
         }
         Update: {
           clinic_id?: string
@@ -1360,6 +1374,13 @@ export type Database = {
           whatsapp_consent?: boolean | null
           whatsapp_consent_at?: string | null
           whatsapp_user_id?: string | null
+          breed?: string | null
+          kind?: string
+          owner_first_name?: string | null
+          owner_id_number?: string | null
+          owner_id_type?: string | null
+          owner_last_name?: string | null
+          species?: string | null
         }
         Relationships: [
           {
@@ -2160,7 +2181,7 @@ export type Database = {
         }
       }
       search_patients_page: {
-        Args: { query?: string; page_offset?: number; page_size?: number }
+        Args: { query?: string; page_offset?: number; page_size?: number; patient_kind?: string | null }
         Returns: {
           id: string
           first_name: string
@@ -2170,6 +2191,14 @@ export type Database = {
           birth_date: string | null
           phone: string | null
           created_at: string
+          kind: string
+          sex: string | null
+          species: string | null
+          breed: string | null
+          owner_first_name: string | null
+          owner_last_name: string | null
+          owner_id_type: string | null
+          owner_id_number: string | null
         }[]
       }
       search_patients: {
@@ -2194,6 +2223,13 @@ export type Database = {
           whatsapp_consent: boolean | null
           whatsapp_consent_at: string | null
           whatsapp_user_id: string | null
+          breed: string | null
+          kind: string
+          owner_first_name: string | null
+          owner_id_number: string | null
+          owner_id_type: string | null
+          owner_last_name: string | null
+          species: string | null
         }[]
         SetofOptions: {
           from: "*"

@@ -42,7 +42,9 @@ import {
 } from "@/lib/crm/clinic";
 import { getAppointment, getBalances, getProfessionals, getRecentRates, getServices, getTodayRate } from "@/lib/crm/data";
 import { formatBs, formatRate, formatUsd, toCents, toRate, usdToBs } from "@/lib/crm/money";
+import { ownerName, speciesLine } from "@/lib/crm/pets";
 import { getViewer, type Viewer } from "@/lib/crm/viewer";
+import { formatAge } from "@/lib/lab/reference";
 import { createClient } from "@/lib/supabase/server";
 import { VoidPayment } from "../../contabilidad/void-payment";
 import { rescheduleAppointment, saveAppointmentNotes, setAppointmentStatus } from "../actions";
@@ -146,13 +148,15 @@ async function Appointment({ params, viewer }: { params: Params; viewer: Viewer 
   const offered = services.filter((s) => s.active);
   const status = STATUS_INFO[appointment.status];
   const patient = appointment.patient;
+  const pet = patient?.kind === "pet";
+  const record = patient ? `/dashboard/${pet ? "mascotas" : "pacientes"}/${patient.id}` : "";
   const unbilled = UNBILLED_STATUSES.includes(appointment.status);
 
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
         eyebrow={`Agenda · ${formatDay(day, "full")}`}
-        title={patient ? patientName(patient) : "Cita"}
+        title={patient ? (pet ? `${patient.first_name} · ${speciesLine(patient)}` : patientName(patient)) : "Cita"}
         description={`${formatTime(appointment.starts_at)} – ${endTime(appointment.starts_at, appointment.duration_minutes)} · ${formatDuration(appointment.duration_minutes)}`}
         actions={
           <>
@@ -199,13 +203,13 @@ async function Appointment({ params, viewer }: { params: Params; viewer: Viewer 
               <span className="text-sm">Sin teléfono</span>
             </span>
           )}
-          <Link href={`/dashboard/pacientes/${patient.id}`} className={quickAction}>
+          <Link href={record} className={quickAction}>
             <span className="grid size-9 shrink-0 place-items-center rounded-full bg-frost text-navy">
-              <Icon name="id-card" className="size-[18px]" />
+              <Icon name={pet ? "paw" : "id-card"} className="size-[18px]" />
             </span>
             <span className="min-w-0 leading-tight">
               <span className="block text-sm font-medium">Ver ficha</span>
-              <span className="block truncate text-[12px] text-muted">{formatDocument(patient) ?? "Sin cédula"}</span>
+              <span className="block truncate text-[12px] text-muted">{pet ? `de ${ownerName(patient)}` : (formatDocument(patient) ?? "Sin cédula")}</span>
             </span>
           </Link>
         </nav>
@@ -450,19 +454,27 @@ async function Appointment({ params, viewer }: { params: Params; viewer: Viewer 
           {patient && (
             <Card>
               <CardHeader
-                title="Paciente"
+                title={pet ? "Mascota" : "Paciente"}
                 action={
-                  <Link href={`/dashboard/pacientes/${patient.id}`} className="text-sm font-medium text-teal hover:text-navy">
+                  <Link href={record} className="text-sm font-medium text-teal hover:text-navy">
                     Ver ficha
                   </Link>
                 }
               />
               <dl className="grid gap-3 px-5 py-4 text-sm">
-                {[
-                  ["Documento", formatDocument(patient) ?? "Sin cédula"],
-                  ["Edad", patient.birth_date ? `${ageOn(patient.birth_date, today)} años` : "—"],
-                  ["Teléfono", patient.phone ?? "—"],
-                ].map(([label, value]) => (
+                {(pet
+                  ? [
+                      ["Especie", speciesLine(patient)],
+                      ["Edad", patient.birth_date ? formatAge(patient.birth_date, today) : "—"],
+                      ["Propietario", ownerName(patient)],
+                      ["Teléfono", patient.phone ?? "—"],
+                    ]
+                  : [
+                      ["Documento", formatDocument(patient) ?? "Sin cédula"],
+                      ["Edad", patient.birth_date ? `${ageOn(patient.birth_date, today)} años` : "—"],
+                      ["Teléfono", patient.phone ?? "—"],
+                    ]
+                ).map(([label, value]) => (
                   <div key={label} className="flex justify-between gap-4">
                     <dt className="text-muted">{label}</dt>
                     <dd className="text-right">{value}</dd>

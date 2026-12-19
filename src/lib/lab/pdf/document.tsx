@@ -9,8 +9,9 @@
 import { Document, Image, Page, Path, Rect, Circle, StyleSheet, Svg, Text, View } from "@react-pdf/renderer";
 
 import { CATEGORY } from "../catalog";
-import { LAB_DISCLAIMER, LAB_INFO, LAB_UNSIGNED_NOTICE } from "../config";
-import { clockTime, dayLong, documentOf, fullName, sexLabel, stampLong } from "../format";
+import { LAB_DISCLAIMER, LAB_INFO, LAB_PET_DISCLAIMER, LAB_UNSIGNED_NOTICE } from "../config";
+import { ownerDocument, ownerName, speciesLine, subjectName, subjectSex } from "@/lib/crm/pets";
+import { clockTime, dayLong, documentOf, stampLong } from "../format";
 import { FLAG_INFO, flagFor, formatAge, rangeBar, referenceLines, type PatientFacts } from "../reference";
 import { PATIENT_TYPE_LABEL, groupRows, printedSections, reportNumber, tally } from "../report";
 import type { SignatureImage } from "../signature";
@@ -341,10 +342,13 @@ function Cell({ label, value }: { label: string; value: string }) {
 export function LabReportDocument({ report, assets, lock }: { report: PdfReport; assets: PdfAssets; lock?: PdfLock }) {
   const { patient, facts, content, signer } = report;
   const number = reportNumber(report.number);
-  const name = fullName(patient);
+  const pet = patient.pet ?? null;
+  // A pet by its own name; the owner has a cell of their own.
+  const name = subjectName(patient);
+  const who = pet ? `${name} · de ${ownerName(pet)}` : `${name}${documentOf(patient) ? ` · ${documentOf(patient)}` : ""}`;
   const draft = report.status === "draft";
   const sections = printedSections(content.sections);
-  const { results, flagged } = tally(sections, facts);
+  const { results, flagged, within } = tally(sections, facts);
   const age = formatAge(patient.birth_date, content.sampledDay);
   const issued = report.finalizedAt ?? report.generatedAt;
 
@@ -372,8 +376,7 @@ export function LabReportDocument({ report, assets, lock }: { report: PdfReport;
                   <Text style={s.runnerText}>Centro Médico Integral Santísima Trinidad · Laboratorio clínico</Text>
                 </View>
                 <Text style={s.runnerMuted}>
-                  {name}
-                  {documentOf(patient) ? ` · ${documentOf(patient)}` : ""} · Nº {number}
+                  {who} · Nº {number}
                 </Text>
               </>
             )
@@ -419,9 +422,21 @@ export function LabReportDocument({ report, assets, lock }: { report: PdfReport;
             </View>
           </View>
           <View style={s.grid}>
-            <Cell label="Documento" value={documentOf(patient) ?? "Sin documento"} />
-            <Cell label="Edad" value={age ?? "—"} />
-            <Cell label="Sexo" value={sexLabel(patient.sex) ?? "—"} />
+            {pet ? (
+              <>
+                <Cell label="Especie" value={speciesLine(pet, { formal: true })} />
+                <Cell label="Edad" value={age ?? "—"} />
+                <Cell label="Sexo" value={subjectSex(patient) ?? "—"} />
+                <Cell label="Propietario" value={ownerName(pet)} />
+                <Cell label="Cédula del propietario" value={ownerDocument(pet) ?? "—"} />
+              </>
+            ) : (
+              <>
+                <Cell label="Documento" value={documentOf(patient) ?? "Sin documento"} />
+                <Cell label="Edad" value={age ?? "—"} />
+                <Cell label="Sexo" value={subjectSex(patient) ?? "—"} />
+              </>
+            )}
             <Cell label="Tipo de paciente" value={PATIENT_TYPE_LABEL[content.patientType]} />
             <Cell label="Fecha de la muestra" value={dayLong(content.sampledDay)} />
             <Cell label="Hora de la muestra" value={clockTime(content.sampledTime)} />
@@ -437,7 +452,8 @@ export function LabReportDocument({ report, assets, lock }: { report: PdfReport;
           </View>
           <View style={s.stat}>
             <Text style={s.label}>Dentro del rango</Text>
-            <Text style={s.statValue}>{results - flagged.length}</Text>
+            {/* A pet's rows without a typed reference are not "within" anything. */}
+            <Text style={s.statValue}>{pet ? within : results - flagged.length}</Text>
           </View>
           <View style={flagged.length ? [s.stat, s.statLast, s.statAlert] : [s.stat, s.statLast]}>
             <Text style={flagged.length ? [s.label, { color: C.alert }] : s.label}>Fuera del rango</Text>
@@ -446,7 +462,7 @@ export function LabReportDocument({ report, assets, lock }: { report: PdfReport;
         </View>
         {flagged.length ? (
           <View style={s.flaggedList} wrap={false}>
-            <Text style={[s.label, { color: C.alert }]}>Para revisar con tu médico</Text>
+            <Text style={[s.label, { color: C.alert }]}>{pet ? "Para revisar con su veterinario" : "Para revisar con tu médico"}</Text>
             {flagged.slice(0, 8).map(({ row, flag }) => (
               <View key={row.id} style={s.flaggedItem}>
                 <Arrow flag={flag} color={C.alert} />
@@ -557,7 +573,7 @@ export function LabReportDocument({ report, assets, lock }: { report: PdfReport;
             <Text style={s.endText}>FIN DEL INFORME</Text>
             <View style={s.endLine} />
           </View>
-          <Text style={s.disclaimer}>{LAB_DISCLAIMER}</Text>
+          <Text style={s.disclaimer}>{pet ? LAB_PET_DISCLAIMER : LAB_DISCLAIMER}</Text>
         </View>
 
         {draft ? (

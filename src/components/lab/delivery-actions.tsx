@@ -27,11 +27,14 @@ type Props = {
   sentBefore: boolean;
   patientHref: string;
   canConfigure: boolean;
+  /** Who receives the results: the patient, or a pet's owner. */
+  recipient?: "paciente" | "propietario";
 };
 
 const tile = "flex flex-col gap-3 rounded-xl border border-line bg-white p-4";
 
 export function DeliveryActions(props: Props) {
+  const recipient = props.recipient ?? "paciente";
   const [file, setFile] = useState<File | null>(null);
   const [canShareFiles, setCanShareFiles] = useState(false);
   const [shared, setShared] = useState<string | null>(null);
@@ -59,7 +62,7 @@ export function DeliveryActions(props: Props) {
     if (!file) return;
     try {
       await navigator.share({ files: [file], title: props.fileName });
-      setShared("Compartido. Si lo enviaste por WhatsApp, revisa que llegó al paciente.");
+      setShared(`Compartido. Si lo enviaste por WhatsApp, revisa que llegó al ${recipient}.`);
       void logLabDelivery(props.id, "share");
     } catch (error) {
       if ((error as DOMException)?.name !== "AbortError") setShared("No se pudo compartir desde este dispositivo. Descarga el PDF y adjúntalo.");
@@ -128,7 +131,7 @@ export function DeliveryActions(props: Props) {
               ? `Desde el número del centro al ${props.whatsApp.phone}. El PDF va protegido: se abre con ${props.whatsApp.keyLabel}.`
               : canShareFiles
                 ? "Comparte el PDF desde este teléfono y elige WhatsApp."
-                : "Abre el chat del paciente y adjunta el PDF descargado."}
+                : `Abre el chat del ${recipient} y adjunta el PDF descargado.`}
           </p>
         </div>
         <div className="mt-auto flex flex-col gap-2">
@@ -162,7 +165,7 @@ export function DeliveryActions(props: Props) {
               }`}
             >
               <Icon name="external" className="size-4" />
-              {props.phoneDigits ? "Abrir el chat del paciente" : "Abrir WhatsApp"}
+              {props.phoneDigits ? `Abrir el chat del ${recipient}` : "Abrir WhatsApp"}
             </a>
           )}
           {shared && <p className="text-[12px] text-[#135c62]">{shared}</p>}

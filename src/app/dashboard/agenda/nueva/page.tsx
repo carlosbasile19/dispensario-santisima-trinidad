@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { Icon } from "@/components/crm/icons";
+import { PetMark } from "@/components/crm/pet-mark";
 import {
   Avatar,
   Card,
@@ -16,6 +17,7 @@ import {
 } from "@/components/crm/ui";
 import { ageOn, clinicToday, formatDocument, isIsoDate, isTime, isUuid, param, patientName } from "@/lib/crm/clinic";
 import { getProfessionals, getServices } from "@/lib/crm/data";
+import { petLine } from "@/lib/crm/pets";
 import { getViewer } from "@/lib/crm/viewer";
 import { createClient } from "@/lib/supabase/server";
 import { AppointmentForm } from "../appointment-form";
@@ -77,19 +79,29 @@ const slotQuery = ({ day, time, professionalId }: Slot) => {
   return query.toString();
 };
 
-function PatientStep({ query, slot }: { query: string; slot: Slot }) {
+async function PatientStep({ query, slot }: { query: string; slot: Slot }) {
   const registerHref = `/dashboard/pacientes/nuevo?agendar=1&${slotQuery(slot)}`;
+  // Pets come with the laboratory.
+  const pets = (await getViewer()).has("lab");
 
   return (
     <Card>
       <CardHeader
         title="1. Paciente"
-        hint="Búscalo por nombre o cédula"
+        hint={pets ? "Búscalo por nombre o cédula. Una mascota, por su nombre o el de su propietario." : "Búscalo por nombre o cédula"}
         action={
-          <Link href={registerHref} className="inline-flex items-center gap-1.5 text-sm font-medium text-teal hover:text-navy">
-            <Icon name="plus" className="size-4" />
-            Paciente nuevo
-          </Link>
+          <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <Link href={registerHref} className="inline-flex items-center gap-1.5 text-sm font-medium text-teal hover:text-navy">
+              <Icon name="plus" className="size-4" />
+              Paciente nuevo
+            </Link>
+            {pets && (
+              <Link href={`/dashboard/mascotas/nueva?agendar=1&${slotQuery(slot)}`} className="inline-flex items-center gap-1.5 text-sm font-medium text-teal hover:text-navy">
+                <Icon name="paw" className="size-4" />
+                Mascota nueva
+              </Link>
+            )}
+          </span>
         }
       />
       <form action="/dashboard/agenda/nueva" className="flex gap-2 px-5 py-4">
@@ -153,17 +165,18 @@ async function PatientResults({ query, slot, registerHref }: { query: string; sl
     <ul className="divide-y divide-line border-t border-line">
       {results.map((p) => {
         const document = formatDocument(p);
+        const pet = p.kind === "pet";
         return (
           <li key={p.id}>
             <Link
               href={`/dashboard/agenda/nueva?paciente=${p.id}&${slotQuery(slot)}`}
               className="flex items-center gap-3 px-5 py-3 hover:bg-cream"
             >
-              <Avatar name={patientName(p)} size="sm" />
+              {pet ? <PetMark size="sm" /> : <Avatar name={patientName(p)} size="sm" />}
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium">{patientName(p)}</span>
+                <span className="block truncate font-medium">{pet ? p.first_name : patientName(p)}</span>
                 <span className="block truncate text-[13px] text-muted">
-                  {[document, p.phone].filter(Boolean).join(" · ") || "Sin cédula"}
+                  {(pet ? [petLine(p), p.phone] : [document, p.phone]).filter(Boolean).join(" · ") || "Sin cédula"}
                 </span>
               </span>
               <span className="text-sm font-medium text-teal">Elegir</span>
@@ -179,7 +192,11 @@ async function BookingStep({ patientId, slot }: { patientId: string; slot: Slot 
   const { day } = slot;
   const supabase = await createClient();
   const [{ data: patient }, services, professionals, viewer, today] = await Promise.all([
-    supabase.from("patients").select("id, first_name, last_name, id_type, id_number, phone, birth_date").eq("id", patientId).maybeSingle(),
+    supabase
+      .from("patients")
+      .select("id, first_name, last_name, id_type, id_number, phone, birth_date, kind, species, breed, owner_first_name, owner_last_name")
+      .eq("id", patientId)
+      .maybeSingle(),
     getServices(),
     getProfessionals(),
     getViewer(),
@@ -210,15 +227,14 @@ async function BookingStep({ patientId, slot }: { patientId: string; slot: Slot 
     <>
       <Card>
         <div className="flex flex-wrap items-center gap-3 px-5 py-4">
-          <Avatar name={patientName(patient)} />
+          {patient.kind === "pet" ? <PetMark /> : <Avatar name={patientName(patient)} />}
           <div className="min-w-0 flex-1">
-            <p className="truncate font-medium">{patientName(patient)}</p>
+            <p className="truncate font-medium">{patient.kind === "pet" ? patient.first_name : patientName(patient)}</p>
             <p className="truncate text-[13px] text-muted">
-              {[
-                document ?? "Sin cédula",
-                patient.birth_date ? `${ageOn(patient.birth_date, today)} años` : null,
-                patient.phone,
-              ]
+              {(patient.kind === "pet"
+                ? [petLine(patient), patient.phone]
+                : [document ?? "Sin cédula", patient.birth_date ? `${ageOn(patient.birth_date, today)} años` : null, patient.phone]
+              )
                 .filter(Boolean)
                 .join(" · ")}
             </p>
