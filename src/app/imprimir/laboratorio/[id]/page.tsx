@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { BoletaPages, PAPERS, sheetCount, type Paper } from "@/components/lab/boleta";
+import { BoletaPages, DEFAULT_PAPER, PAPERS, sheetCount, type Paper } from "@/components/lab/boleta";
 import { isUuid, param } from "@/lib/crm/clinic";
 import { getViewer } from "@/lib/crm/viewer";
 import { getLabReport } from "@/lib/lab/data";
@@ -13,9 +13,10 @@ import { PrintToolbar } from "./print-toolbar";
 export const metadata: Metadata = { title: "Imprimir boleta", robots: { index: false } };
 
 // The printable boleta, outside the platform's frame so nothing but the
-// sheets reaches the printer. ?papel=carta|a4|media, ?portada=0 to leave the
-// cover out. The page sizes itself with @page, so the printer's own margins
-// and headers stay out of the way.
+// sheets reaches the printer. ?papel=oficio|carta|a4|media (oficio when
+// absent: the clinic's printer prints on one side only), ?portada=1 to add
+// the cover where the paper allows it. The page sizes itself with @page, so
+// the printer's own margins and headers stay out of the way.
 export default function PrintLabReportPage({ params, searchParams }: PageProps<"/imprimir/laboratorio/[id]">) {
   return (
     <Suspense fallback={<p className="p-8 text-sm text-muted">Preparando la boleta…</p>}>
@@ -32,8 +33,8 @@ async function PrintView({ params, searchParams }: PageProps<"/imprimir/laborato
   if (!report) notFound();
 
   const requested = param(query.papel);
-  const paper: Paper = requested in PAPERS ? (requested as Paper) : "carta";
-  const cover = param(query.portada) !== "0";
+  const paper: Paper = requested in PAPERS ? (requested as Paper) : DEFAULT_PAPER;
+  const cover = param(query.portada) === "1" && PAPERS[paper].cover;
   const boleta = {
     number: report.number,
     revision: report.revision,
@@ -66,7 +67,7 @@ async function PrintView({ params, searchParams }: PageProps<"/imprimir/laborato
         paper={paper}
         cover={cover}
         title={`${fullName(report.patient)} · Nº ${reportNumber(report.number)}`}
-        sheets={sheetCount(boleta, paper)}
+        sheets={sheetCount(boleta, paper, cover)}
       />
       <div className="boleta-stack flex flex-col items-center gap-6 overflow-x-auto px-4 py-8">
         <BoletaPages report={boleta} paper={paper} cover={cover} />

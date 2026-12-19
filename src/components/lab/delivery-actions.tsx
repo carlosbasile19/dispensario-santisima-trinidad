@@ -76,7 +76,7 @@ export function DeliveryActions(props: Props) {
         </span>
         <div>
           <p className="font-medium">Boleta impresa</p>
-          <p className="text-[13px] text-muted">Media hoja para doblar, con la portada del laboratorio detrás.</p>
+          <p className="text-[13px] text-muted">En una hoja oficio, a una sola cara, para doblar. Si no cabe, en dos.</p>
         </div>
         <a
           href={props.printUrl}
