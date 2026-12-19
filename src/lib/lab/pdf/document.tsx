@@ -73,6 +73,7 @@ const s = StyleSheet.create({
   draftText: { fontSize: 8, color: C.alert, fontWeight: 600 },
   watermarkBox: { position: "absolute", top: 0, bottom: 0, left: 0, right: 0, alignItems: "center", justifyContent: "center" },
   watermark: { fontSize: 88, fontWeight: 700, color: "#b03a36", opacity: 0.07, transform: "rotate(-32deg)", letterSpacing: 8 },
+  previewMark: { fontSize: 62, fontWeight: 700, color: C.navy, opacity: 0.06, transform: "rotate(-32deg)", letterSpacing: 6 },
 
   // Patient card
   card: { marginTop: 18, borderRadius: 10, backgroundColor: C.cream, borderWidth: 0.8, borderColor: C.line, paddingVertical: 14, paddingHorizontal: 16 },
@@ -173,6 +174,12 @@ export type PdfReport = {
   signature?: SignatureImage | null;
   /** The copy sent by WhatsApp: no signature image, and a note that the signed report is picked up at the clinic. */
   unsigned?: boolean;
+  /**
+   * A draft drawn as it will look once validated, to check it before
+   * validating: "VISTA PREVIA" across every page and in the footer, both
+   * placed over the page so the layout is the validated one.
+   */
+  preview?: boolean;
 };
 
 export type PdfAssets = { markWhite: Buffer; markNavy: Buffer };
@@ -343,7 +350,7 @@ export function LabReportDocument({ report, assets, lock }: { report: PdfReport;
 
   return (
     <Document
-      title={`Resultados de laboratorio · Nº ${number}`}
+      title={`${!draft && report.preview ? "Vista previa · " : ""}Resultados de laboratorio · Nº ${number}`}
       author={LAB_INFO.legalName}
       subject={`Informe de laboratorio de ${name}`}
       creator={LAB_INFO.legalName}
@@ -557,6 +564,10 @@ export function LabReportDocument({ report, assets, lock }: { report: PdfReport;
           <View style={s.watermarkBox} fixed>
             <Text style={s.watermark}>BORRADOR</Text>
           </View>
+        ) : report.preview ? (
+          <View style={s.watermarkBox} fixed>
+            <Text style={s.previewMark}>VISTA PREVIA</Text>
+          </View>
         ) : null}
 
         <View style={s.footer} fixed>
@@ -570,7 +581,7 @@ export function LabReportDocument({ report, assets, lock }: { report: PdfReport;
           </View>
           <View>
             <Text style={s.footerPage} render={({ pageNumber, totalPages }) => `Página ${pageNumber} de ${totalPages}`} />
-            <Text style={[s.footerText, { textAlign: "right" }]}>Nº {number}</Text>
+            <Text style={[s.footerText, { textAlign: "right" }]}>{!draft && report.preview ? `Vista previa, sin validar · Nº ${number}` : `Nº ${number}`}</Text>
           </View>
         </View>
       </Page>

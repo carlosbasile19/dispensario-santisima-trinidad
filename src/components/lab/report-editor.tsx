@@ -34,7 +34,7 @@ const DictationDialog = lazy(() => import("./dictation/dictation-dialog").then((
 // sorts what was said and the member reviews it before it enters the report).
 // Changes save themselves a moment after typing stops ("Guardado"); if
 // someone else saved meanwhile, nothing is overwritten. "Revisar y validar"
-// shows what will be signed, then locks it.
+// shows what will be signed, with the PDF as it will be sent, then locks it.
 
 type SaveState = { kind: "saved"; at: string } | { kind: "saving" } | { kind: "dirty" } | { kind: "error"; message: string; conflict?: boolean };
 
@@ -127,13 +127,14 @@ export function ReportEditor(props: EditorProps) {
     return run;
   }, [props.id]);
 
-  // Autosave a moment after the last change. After an error it waits for
+  // Autosave a moment after the last change, or at once when the validation
+  // opens (its PDF preview shows what is saved). After an error it waits for
   // the next change or "Reintentar" instead of retrying in a loop.
   useEffect(() => {
     if (!dirty.current || save.kind === "error") return;
-    const timer = setTimeout(() => void flush(), 900);
+    const timer = setTimeout(() => void flush(), validating ? 0 : 900);
     return () => clearTimeout(timer);
-  }, [content, flush, save]);
+  }, [content, flush, save, validating]);
 
   // Leaving with unsaved changes asks first.
   useEffect(() => {
@@ -195,6 +196,8 @@ export function ReportEditor(props: EditorProps) {
   const name = fullName(props.patient);
   const number = reportNumber(props.number);
   const pdfUrl = `/dashboard/laboratorio/${props.id}/pdf?v=${encodeURIComponent(savedAt)}`;
+  /** The draft as it will be once validated: the copy WhatsApp takes, when it goes out. */
+  const previewUrl = `/dashboard/laboratorio/${props.id}/pdf?previa=${props.autoSend.will ? "whatsapp" : "1"}&v=${encodeURIComponent(savedAt)}`;
   const boleta = useMemo<BoletaReport>(() => ({
     number: props.number,
     revision: props.revision,
@@ -445,6 +448,7 @@ export function ReportEditor(props: EditorProps) {
         number={number}
         revision={props.revision}
         autoSend={props.autoSend}
+        pdf={{ url: previewUrl, ready: save.kind === "saved", error: save.kind === "error" ? save.message : null }}
         onConfirm={async () => {
           if (inflight.current) await inflight.current;
           dirty.current = false;
@@ -779,6 +783,10 @@ function Summary({
   );
 }
 
+/** Browsers that draw a PDF inside the page; phones open it in a tab of its own. */
+const pdfInline = () => navigator.pdfViewerEnabled === true && window.matchMedia("(min-width: 640px)").matches;
+const pdfButton = "inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-lg border border-outline bg-white px-3 text-[13px] font-medium text-navy max-sm:w-full";
+
 function ValidateDialog({
   open,
   onClose,
@@ -788,6 +796,7 @@ function ValidateDialog({
   number,
   revision,
   autoSend,
+  pdf,
   onConfirm,
 }: {
   open: boolean;
@@ -798,24 +807,33 @@ function ValidateDialog({
   number: string;
   revision: number;
   autoSend: AutoSend;
+  /** The PDF as it will be once validated; ready once the last changes are saved. */
+  pdf: { url: string; ready: boolean; error: string | null };
   onConfirm: () => Promise<string | null>;
 }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const [view, setView] = useState<"summary" | "pdf">("summary");
   const emptyRows = content.sections.flatMap((s) => s.rows.filter((r) => !r.value.trim()).map((r) => r.label || "Prueba sin nombre"));
+  const close = () => {
+    setError(null);
+    setView("summary");
+    onClose();
+  };
 
   return (
     <Dialog
       open={open}
-      onClose={() => {
-        setError(null);
-        onClose();
-      }}
+      onClose={close}
       title={`Validar el informe Nº ${number}`}
-      description="Revisa lo que se va a firmar. Al validarlo queda listo para imprimir y enviar."
+      description={
+        view === "pdf"
+          ? `Así queda el PDF al validarlo${autoSend.will ? ", tal como le llega al paciente" : ""}. La marca «Vista previa» no sale en el informe.`
+          : "Revisa lo que se va a firmar. Al validarlo queda listo para imprimir y enviar."
+      }
       icon="shield"
       tone="teal"
-      size="lg"
+      size={view === "pdf" ? "xl" : "lg"}
       footer={
         <>
           {error && (
@@ -823,7 +841,7 @@ function ValidateDialog({
               {error}
             </p>
           )}
-          <button type="button" onClick={onClose} className="h-10 rounded-lg border border-outline bg-white px-4 text-sm font-medium text-navy hover:border-navy">
+          <button type="button" onClick={close} className="h-10 rounded-lg border border-outline bg-white px-4 text-sm font-medium text-navy hover:border-navy">
             Seguir editando
           </button>
           <button
@@ -833,7 +851,7 @@ function ValidateDialog({
               start(async () => {
                 const problem = await onConfirm();
                 setError(problem);
-                if (!problem) onClose();
+                if (!problem) close();
               })
             }
             className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-navy px-4 text-sm font-medium text-white hover:bg-teal disabled:opacity-60"
@@ -844,83 +862,146 @@ function ValidateDialog({
         </>
       }
     >
-      <div className="flex flex-col gap-4">
-        <dl className="grid grid-cols-3 gap-2 text-center">
-          <div className="rounded-xl bg-cream px-3 py-3">
-            <dt className="text-[12px] text-muted">Resultados</dt>
-            <dd className="font-serif text-[26px] leading-tight">{counts.results}</dd>
-          </div>
-          <div className={`rounded-xl px-3 py-3 ${counts.flagged.length ? "bg-coral/10" : "bg-cream"}`}>
-            <dt className="text-[12px] text-muted">Fuera de rango</dt>
-            <dd className={`font-serif text-[26px] leading-tight ${counts.flagged.length ? "text-[#b03a36]" : ""}`}>{counts.flagged.length}</dd>
-          </div>
-          <div className="rounded-xl bg-cream px-3 py-3">
-            <dt className="text-[12px] text-muted">Sin resultado</dt>
-            <dd className="font-serif text-[26px] leading-tight">{counts.empty}</dd>
-          </div>
-        </dl>
+      {view === "pdf" ? (
+        <PdfPreview url={pdf.url} onBack={() => setView("summary")} />
+      ) : (
+        <div className="flex flex-col gap-4">
+          <dl className="grid grid-cols-3 gap-2 text-center">
+            <div className="rounded-xl bg-cream px-3 py-3">
+              <dt className="text-[12px] text-muted">Resultados</dt>
+              <dd className="font-serif text-[26px] leading-tight">{counts.results}</dd>
+            </div>
+            <div className={`rounded-xl px-3 py-3 ${counts.flagged.length ? "bg-coral/10" : "bg-cream"}`}>
+              <dt className="text-[12px] text-muted">Fuera de rango</dt>
+              <dd className={`font-serif text-[26px] leading-tight ${counts.flagged.length ? "text-[#b03a36]" : ""}`}>{counts.flagged.length}</dd>
+            </div>
+            <div className="rounded-xl bg-cream px-3 py-3">
+              <dt className="text-[12px] text-muted">Sin resultado</dt>
+              <dd className="font-serif text-[26px] leading-tight">{counts.empty}</dd>
+            </div>
+          </dl>
 
-        {counts.flagged.length > 0 && (
-          <div>
-            <p className="mb-1.5 text-[12px] font-medium tracking-[0.06em] text-stone uppercase">Fuera del rango de referencia</p>
-            <ul className="divide-y divide-line rounded-xl border border-line">
-              {counts.flagged.map(({ row, flag }) => (
-                <li key={row.id} className="flex items-center gap-3 px-3 py-2 text-sm">
-                  <span className="min-w-0 flex-1 truncate">{row.label}</span>
-                  <span className="font-mono text-[#b03a36]">
-                    {row.value} {row.unit}
-                  </span>
-                  <span className="text-[12px] text-[#b03a36]">
-                    {FLAG_INFO[flag].arrow} {FLAG_INFO[flag].label}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {emptyRows.length > 0 && (
-          <p className="rounded-xl bg-[#fff8e6] px-3 py-2.5 text-[13px] text-[#7a5300]">
-            {emptyRows.length === 1 ? "Una prueba no tiene resultado" : `${emptyRows.length} pruebas no tienen resultado`} y no saldrán en el informe:{" "}
-            {emptyRows.slice(0, 6).join(", ")}
-            {emptyRows.length > 6 ? "…" : "."}
-          </p>
-        )}
-
-        <div className="rounded-xl border border-line px-4 py-3">
-          <p className="text-[12px] font-medium tracking-[0.06em] text-stone uppercase">Firma</p>
-          {signer ? (
-            <>
-              <p className="mt-1 font-serif text-[18px]">{signer.name}</p>
-              <p className="text-[13px] text-muted">
-                {[signer.title, signer.id_number, signer.registry, signer.college].filter(Boolean).join(" · ")}
-              </p>
-            </>
-          ) : (
-            <p className="mt-1 text-sm text-[#b03a36]">Falta el bioanalista que firma. Un administrador lo configura en Laboratorio.</p>
+          {counts.flagged.length > 0 && (
+            <div>
+              <p className="mb-1.5 text-[12px] font-medium tracking-[0.06em] text-stone uppercase">Fuera del rango de referencia</p>
+              <ul className="divide-y divide-line rounded-xl border border-line">
+                {counts.flagged.map(({ row, flag }) => (
+                  <li key={row.id} className="flex items-center gap-3 px-3 py-2 text-sm">
+                    <span className="min-w-0 flex-1 truncate">{row.label}</span>
+                    <span className="font-mono text-[#b03a36]">
+                      {row.value} {row.unit}
+                    </span>
+                    <span className="text-[12px] text-[#b03a36]">
+                      {FLAG_INFO[flag].arrow} {FLAG_INFO[flag].label}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
+
+          {emptyRows.length > 0 && (
+            <p className="rounded-xl bg-[#fff8e6] px-3 py-2.5 text-[13px] text-[#7a5300]">
+              {emptyRows.length === 1 ? "Una prueba no tiene resultado" : `${emptyRows.length} pruebas no tienen resultado`} y no saldrán en el informe:{" "}
+              {emptyRows.slice(0, 6).join(", ")}
+              {emptyRows.length > 6 ? "…" : "."}
+            </p>
+          )}
+
+          <div className="rounded-xl border border-line px-4 py-3">
+            <p className="text-[12px] font-medium tracking-[0.06em] text-stone uppercase">Firma</p>
+            {signer ? (
+              <>
+                <p className="mt-1 font-serif text-[18px]">{signer.name}</p>
+                <p className="text-[13px] text-muted">
+                  {[signer.title, signer.id_number, signer.registry, signer.college].filter(Boolean).join(" · ")}
+                </p>
+              </>
+            ) : (
+              <p className="mt-1 text-sm text-[#b03a36]">Falta el bioanalista que firma. Un administrador lo configura en Laboratorio.</p>
+            )}
+          </div>
+
+          <div
+            className={`flex flex-wrap items-center gap-x-4 gap-y-2.5 rounded-xl px-3 py-2.5 ${
+              autoSend.will ? "bg-mint/15 text-[#135c62]" : "bg-cream text-muted"
+            }`}
+          >
+            <p className="flex min-w-0 flex-1 basis-[280px] gap-2 text-[13px] leading-relaxed">
+              <Icon name="chat" className="mt-0.5 size-4 shrink-0" />
+              <span>
+                {autoSend.will
+                  ? `Al validarlo, el PDF sale solo por WhatsApp al ${autoSend.phone}, protegido con la clave del paciente.`
+                  : `Al validarlo no sale por WhatsApp. ${autoSend.reason}`}
+              </span>
+            </p>
+            {pdf.ready ? (
+              <a
+                href={pdf.url}
+                target="_blank"
+                rel="noreferrer"
+                onClick={(event) => {
+                  // Inside the dialog where the browser draws PDFs; else (phones, Ctrl-click) a tab of its own.
+                  if (event.metaKey || event.ctrlKey || event.shiftKey || !pdfInline()) return;
+                  event.preventDefault();
+                  setView("pdf");
+                }}
+                className={`${pdfButton} hover:border-navy`}
+              >
+                <Icon name="eye" className="size-4" />
+                Ver el PDF
+              </a>
+            ) : (
+              <button type="button" disabled className={`${pdfButton} opacity-60`}>
+                <Icon name="eye" className="size-4" />
+                {pdf.error ? "Ver el PDF" : "Guardando…"}
+              </button>
+            )}
+            {pdf.error && <p className="w-full text-[12px] text-[#b03a36]">El PDF se ve cuando se guarden los cambios: {pdf.error}</p>}
+          </div>
+
+          <p className="flex gap-2 text-[13px] text-muted">
+            <Icon name="lock" className="mt-0.5 size-4 shrink-0" />
+            {revision > 1
+              ? `Validado, el informe ya no se edita. Esta revisión ${revision} reemplaza la anterior, que queda guardada.`
+              : "Validado, el informe ya no se edita. Si hay que corregirlo, se reabre como revisión 2 y el original queda guardado."}
+          </p>
         </div>
-
-        <p
-          className={`flex gap-2 rounded-xl px-3 py-2.5 text-[13px] leading-relaxed ${
-            autoSend.will ? "bg-mint/15 text-[#135c62]" : "bg-cream text-muted"
-          }`}
-        >
-          <Icon name="chat" className="mt-0.5 size-4 shrink-0" />
-          <span>
-            {autoSend.will
-              ? `Al validarlo, el PDF sale solo por WhatsApp al ${autoSend.phone}, protegido con la clave del paciente.`
-              : `Al validarlo no sale por WhatsApp. ${autoSend.reason}`}
-          </span>
-        </p>
-
-        <p className="flex gap-2 text-[13px] text-muted">
-          <Icon name="lock" className="mt-0.5 size-4 shrink-0" />
-          {revision > 1
-            ? `Validado, el informe ya no se edita. Esta revisión ${revision} reemplaza la anterior, que queda guardada.`
-            : "Validado, el informe ya no se edita. Si hay que corregirlo, se reabre como revisión 2 y el original queda guardado."}
-        </p>
-      </div>
+      )}
     </Dialog>
+  );
+}
+
+/** The PDF inside the validation, with the way back to its summary. */
+function PdfPreview({ url, onBack }: { url: string; onBack: () => void }) {
+  const [loaded, setLoaded] = useState<string | null>(null);
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <button type="button" onClick={onBack} className="inline-flex h-8 items-center gap-1.5 rounded-lg pr-2 text-[13px] font-medium text-navy hover:text-teal">
+          <Icon name="arrow-left" className="size-4" />
+          Volver al resumen
+        </button>
+        <a href={url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[12px] font-medium text-teal hover:text-navy">
+          Abrir en otra pestaña
+          <Icon name="external" className="size-3.5" />
+        </a>
+      </div>
+      <div className="relative h-[clamp(360px,calc(100dvh-310px),1000px)] overflow-hidden rounded-lg border border-line bg-[#e8e5de]">
+        {loaded !== url && (
+          <div role="status" className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-[13px] text-muted">
+            <span className="size-2.5 animate-pulse rounded-full bg-teal" />
+            Preparando el PDF…
+          </div>
+        )}
+        <iframe
+          key={url}
+          src={`${url}#toolbar=0&navpanes=0&view=FitH`}
+          title="Vista previa del PDF"
+          onLoad={() => setLoaded(url)}
+          className={`relative size-full bg-white transition-opacity ${loaded === url ? "opacity-100" : "opacity-0"}`}
+        />
+      </div>
+    </div>
   );
 }

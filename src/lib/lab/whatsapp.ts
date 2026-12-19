@@ -138,6 +138,31 @@ export async function reportPdf(report: LabReport, { password }: { password?: st
   );
 }
 
+/**
+ * A draft drawn as it will be once validated, to check it before validating:
+ * marked VISTA PREVIA on every page and never with the signature image, since
+ * nothing is signed yet. `whatsapp`: the copy the patient receives, with the
+ * note that the signed report is picked up at the clinic.
+ */
+export async function reportPreviewPdf(report: LabReport, { whatsapp }: { whatsapp: boolean }) {
+  const { renderLabReportPdf } = await import("./pdf/render");
+  const now = new Date().toISOString();
+  return renderLabReportPdf({
+    number: report.number,
+    revision: report.revision,
+    status: "final",
+    patient: report.patient,
+    facts: report.facts,
+    content: report.content,
+    signer: report.signer,
+    finalizedAt: now,
+    generatedAt: now,
+    signature: null,
+    unsigned: whatsapp,
+    preview: true,
+  });
+}
+
 type SendResult = { ok: true; message: string } | { ok: false; error: string };
 
 /** Locks the PDF, uploads it, sends the template and logs the delivery. */
