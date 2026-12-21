@@ -155,8 +155,14 @@ export const ROLE_ICON: Record<Role, IconName> = {
 export const roleOptions = () =>
   ROLES.map((role) => ({ value: role, label: ROLE_INFO[role].label, description: ROLE_INFO[role].description, icon: ROLE_ICON[role] }));
 
-export type NavIcon = "home" | "calendar" | "slots" | "patients" | "paw" | "flask" | "ledger" | "building" | "chat" | "team" | "key" | "funnel" | "megaphone" | "globe" | "tag";
-export type NavItem = { href: string; label: string; icon: NavIcon };
+export type NavIcon = "home" | "calendar" | "patients" | "flask" | "ledger" | "building" | "chat" | "team" | "key" | "funnel" | "megaphone" | "globe" | "tag";
+export type NavItem = {
+  href: string;
+  label: string;
+  icon: NavIcon;
+  /** Sections without a link of their own that open from this one: the link is lit on them too. */
+  also?: readonly string[];
+};
 export type NavGroup = { title: string; items: NavItem[] };
 
 /**
@@ -168,13 +174,13 @@ export function navFor(role: Role, features: readonly Feature[], platformAdmin =
   const on = (feature: Feature) => features.includes(feature);
   const clinic: NavItem[] = [
     { href: "/dashboard", label: "Inicio", icon: "home" },
-    { href: "/dashboard/agenda", label: "Agenda", icon: "calendar" },
+    // Calendarios is a tab of Agenda (agenda/tabs.tsx), not a link of its own.
+    { href: "/dashboard/agenda", label: "Agenda", icon: "calendar", also: ["/dashboard/calendarios"] },
+    // Mascotas is hidden from the sidebar for now. Its pages still open, from
+    // "Registrar mascota" in Laboratorio and Agenda and from a pet's reports.
+    { href: "/dashboard/pacientes", label: "Pacientes", icon: "patients", also: ["/dashboard/mascotas"] },
   ];
-  if (on("booking")) clinic.push({ href: "/dashboard/calendarios", label: p.schedule === "own" ? "Mi calendario" : "Calendarios", icon: "slots" });
-  clinic.push({ href: "/dashboard/pacientes", label: "Pacientes", icon: "patients" });
   if (on("lab")) {
-    // Pets come for blood tests: Mascotas goes with the laboratory.
-    clinic.push({ href: "/dashboard/mascotas", label: "Mascotas", icon: "paw" });
     clinic.push({ href: "/dashboard/laboratorio", label: "Laboratorio", icon: "flask" });
     // Every member prepares quotes: the front desk tells patients what their exams cost.
     clinic.push({ href: "/dashboard/laboratorio/presupuesto", label: "Presupuesto", icon: "tag" });
@@ -198,15 +204,22 @@ export function navFor(role: Role, features: readonly Feature[], platformAdmin =
 }
 
 /**
- * The link of the section a page belongs to: the longest href that is the
- * path or one of its parents, so Presupuesto, not Laboratorio, is lit on
- * /dashboard/laboratorio/presupuesto. Inicio is lit only on itself.
+ * The link of the section a page belongs to: the longest href (or `also`
+ * path) that is the path or one of its parents, so Presupuesto, not
+ * Laboratorio, is lit on /dashboard/laboratorio/presupuesto, and Agenda on
+ * /dashboard/calendarios. Inicio is lit only on itself.
  */
 export function activeNavHref(items: readonly NavItem[], pathname: string): string | undefined {
   let active: string | undefined;
-  for (const { href } of items) {
-    const within = href === "/dashboard" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
-    if (within && (!active || href.length > active.length)) active = href;
+  let longest = 0;
+  for (const { href, also = [] } of items) {
+    for (const path of [href, ...also]) {
+      const within = path === "/dashboard" ? pathname === path : pathname === path || pathname.startsWith(`${path}/`);
+      if (within && path.length > longest) {
+        active = href;
+        longest = path.length;
+      }
+    }
   }
   return active;
 }

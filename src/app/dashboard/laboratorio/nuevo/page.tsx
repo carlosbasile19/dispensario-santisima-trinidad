@@ -129,7 +129,7 @@ async function PatientResults({ query }: { query: string }) {
   if (!results.length) {
     return (
       <EmptyState icon="patients" title="No hay pacientes con esa búsqueda">
-        Revisa la ortografía o busca por cédula. Los pacientes nuevos se registran en Pacientes, y las mascotas en Mascotas.
+        Revisa la ortografía o busca por cédula. Los pacientes nuevos se registran en Pacientes, y las mascotas con «Registrar mascota».
       </EmptyState>
     );
   }

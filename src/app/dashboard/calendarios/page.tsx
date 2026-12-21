@@ -8,6 +8,7 @@ import { clinicToday } from "@/lib/crm/clinic";
 import { getProfessionals, getServices } from "@/lib/crm/data";
 import { mondayOf, shiftDay } from "@/lib/crm/schedule";
 import { getViewer, type Viewer } from "@/lib/crm/viewer";
+import { AgendaTabs } from "../agenda/tabs";
 import { CalendarCard } from "./calendar-card";
 import { NewCalendar } from "./new-calendar";
 
@@ -24,7 +25,7 @@ export default async function CalendarsPage() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        eyebrow="Clínica"
+        eyebrow={own ? "Mi agenda" : "Agenda"}
         title={own ? "Mi calendario" : "Calendarios"}
         description={
           own
@@ -57,6 +58,7 @@ export default async function CalendarsPage() {
           </>
         }
       />
+      <AgendaTabs active="calendarios" viewer={viewer} />
       <Suspense fallback={<CardsSkeleton />}>
         <CalendarCards viewer={viewer} />
       </Suspense>
