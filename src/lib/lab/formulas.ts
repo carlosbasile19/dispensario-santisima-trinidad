@@ -14,6 +14,13 @@ type Formula = {
   /** How the editor explains it. */
   label: string;
   compute: (v: Values) => number | null;
+  /**
+   * The results that bring this row into a report by themselves when a
+   * dictation fills them (see addComputedRows in dictation.ts). Left out: the
+   * tests it needs, through the computed ones (Hto for CHCM). null: only on a
+   * report that already has the row, from its panel.
+   */
+  addedWith?: readonly string[] | null;
 };
 
 const ratio = (a: number | null, b: number | null) => (a !== null && b !== null && b !== 0 ? a / b : null);
@@ -56,7 +63,13 @@ export const FORMULAS: Record<FormulaKey, Formula> = {
       return first !== null && second !== null ? (first + second / 2) / 2 : null;
     },
   },
-  vldl: { needs: ["trigliceridos"], label: "Triglicéridos / 5", compute: (v) => scale(v("trigliceridos"), 1 / 5) },
+  // Printed with the whole lipid profile, not beside triglicéridos alone ("Glicemia, colesterol y triglicéridos" has no VLDL).
+  vldl: {
+    needs: ["trigliceridos"],
+    label: "Triglicéridos / 5",
+    compute: (v) => scale(v("trigliceridos"), 1 / 5),
+    addedWith: ["colesterol_total", "hdl", "trigliceridos"],
+  },
   ldl: {
     needs: ["colesterol_total", "hdl", "trigliceridos"],
     label: "Colesterol total − HDL − triglicéridos / 5 (Friedewald; no aplica con triglicéridos sobre 400)",
@@ -79,11 +92,13 @@ export const FORMULAS: Record<FormulaKey, Formula> = {
     label: "Albúmina / globulina",
     compute: (v) => ratio(v("albumina"), difference(v("proteinas_totales"), v("albumina"))),
   },
-  indice_ct_hdl: { needs: ["colesterol_total", "hdl"], label: "Colesterol total / HDL", compute: (v) => ratio(v("colesterol_total"), v("hdl")) },
+  // The risk indices come with the "Riesgo cardíaco" panel, never with the lipid profile alone.
+  indice_ct_hdl: { needs: ["colesterol_total", "hdl"], label: "Colesterol total / HDL", compute: (v) => ratio(v("colesterol_total"), v("hdl")), addedWith: null },
   indice_ldl_hdl: {
     needs: ["colesterol_total", "hdl", "trigliceridos"],
     label: "LDL / HDL",
     compute: (v) => ratio(v("ldl") ?? FORMULAS.ldl.compute(v), v("hdl")),
+    addedWith: null,
   },
   pt_razon: { needs: ["pt_paciente", "pt_control"], label: "Tiempo paciente / tiempo control", compute: (v) => ratio(v("pt_paciente"), v("pt_control")) },
   pt_actividad: {
@@ -125,6 +140,12 @@ export const FORMULAS: Record<FormulaKey, Formula> = {
     },
   },
 };
+
+/**
+ * Formulas that estimate from the hematocrit with figures fitted to people:
+ * a pet's report types these results instead (see withPetReferences).
+ */
+export const HUMAN_ESTIMATES: ReadonlySet<string> = new Set<FormulaKey>(["hemoglobina", "vcm", "hcm"]);
 
 function scale(value: number | null, factor: number) {
   return value === null ? null : value * factor;

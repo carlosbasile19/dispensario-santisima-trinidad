@@ -1,11 +1,12 @@
 "use client";
 
-import { useId, type CSSProperties } from "react";
+import { useId, useMemo, type CSSProperties } from "react";
 
 import { Icon } from "@/components/crm/icons";
 import { inputClass } from "@/components/crm/styles";
 import { CATEGORIES, CATEGORY, PANEL, TESTS } from "@/lib/lab/catalog";
-import { currentValue, implausible, missingFromPanels, type Dictation, type DictatedResult } from "@/lib/lab/dictation";
+import { computedByDictation, currentValue, houseValue, implausible, missingFromPanels, type ComputedRow, type Dictation, type DictatedResult } from "@/lib/lab/dictation";
+import { FORMULAS } from "@/lib/lab/formulas";
 import { tidyNumber } from "@/lib/lab/numbers";
 import { flagFor, rangeBar, referenceLines, type PatientFacts } from "@/lib/lab/reference";
 import { PATIENT_TYPE_LABEL, customRow, rowFromTest } from "@/lib/lab/report";
@@ -34,6 +35,20 @@ export const startReview = (dictation: Dictation): Review => ({
   skipped: {},
   confirmed: {},
 });
+
+/** The review as the report receives it: results left out are dropped, corrected figures tidied. */
+export function reviewed(review: Review): Dictation {
+  const d = review.draft;
+  return {
+    ...d,
+    results: d.results
+      .filter((r) => !review.skipped[r.id] && r.value.trim())
+      .map((r) => ({ ...r, value: houseValue(r.value, r.kind, r.test ? TESTS[r.test]?.options : [], r.unit) })),
+    sectionNotes: d.sectionNotes.filter((n) => n.note.trim()),
+    notes: d.notes.trim(),
+    requestedBy: d.requestedBy.trim(),
+  };
+}
 
 /** What a result's row looks like on this report: the report's own row when it has the test. */
 function baseRow(sections: ReportSection[], result: DictatedResult): ReportRow {
@@ -97,11 +112,14 @@ export function ReviewList({
     review?.draft.panels.map((key) => PANEL[key]).find((panel) => panel?.category === category && panel.sectionTitle)?.sectionTitle ??
     CATEGORY[category].title;
   const missing = review ? missingFromPanels(sections, review.draft) : [];
+  const pet = Boolean(facts.pet);
+  const computed = useMemo(() => (review ? computedByDictation(sections, reviewed(review), { pet }) : []), [review, sections, pet]);
   const groups = CATEGORIES.map((c) => ({
     category: c.key,
     items: list.filter((r) => r.category === c.key),
+    computed: computed.filter((entry) => entry.category === c.key),
     note: sectionNotes.find((n) => n.category === c.key) ?? null,
-  })).filter((g) => g.items.length || g.note);
+  })).filter((g) => g.items.length || g.computed.length || g.note);
 
   const setResult = (id: string, value: string) =>
     review && onChange({ ...review, draft: { ...review.draft, results: review.draft.results.map((r) => (r.id === id ? { ...r, value } : r)) } });
@@ -139,6 +157,7 @@ export function ReviewList({
               />
             ))}
           </ul>
+          {group.computed.length > 0 && <ComputedList entries={group.computed} facts={facts} />}
           {missing
             .filter((m) => m.category === group.category)
             .map((m) => (
@@ -163,6 +182,42 @@ export function ReviewList({
           )}
         </section>
       ))}
+    </div>
+  );
+}
+
+/** The results the report will compute from the dictated ones, read only. */
+function ComputedList({ entries, facts }: { entries: ComputedRow[]; facts: PatientFacts }) {
+  return (
+    <div className="dictation-rise border-t border-line bg-cream/40 px-4 py-2.5">
+      <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.08em] text-teal uppercase">
+        <Icon name="sigma" className="size-3.5" />
+        Se calculan solos
+      </p>
+      <ul className="mt-1 divide-y divide-line/70">
+        {entries.map(({ row, isNew }) => {
+          const flag = flagFor(row, facts);
+          const shown = flag ?? (referenceLines(row, facts).length ? "N" : null);
+          return (
+            <li key={row.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 py-2">
+              <div className="min-w-0">
+                <p className="flex flex-wrap items-center gap-x-2 text-[13px] leading-snug font-medium text-navy">
+                  {row.label}
+                  {isNew && <span className="rounded-full bg-frost px-1.5 py-px text-[10px] font-semibold tracking-[0.04em] text-navy uppercase">Nueva</span>}
+                </p>
+                {row.derive && <p className="truncate text-[11px] text-stone">{FORMULAS[row.derive].label}</p>}
+              </div>
+              <div className="flex items-center gap-2">
+                <span className={`font-mono text-[14px] tabular-nums sm:w-[136px] sm:px-3 ${flag ? "text-[#b03a36]" : "text-navy"}`}>{row.value}</span>
+                <span className="w-12 shrink-0 truncate text-[12px] text-muted">{row.unit}</span>
+                <span className="w-[76px] shrink-0">
+                  <FlagBadge flag={shown} />
+                </span>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

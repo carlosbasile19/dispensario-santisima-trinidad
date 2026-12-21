@@ -6,10 +6,11 @@
 // kept into the report, which stays a draft until it is validated.
 // Shared by the route and the editor.
 
-import { CATEGORY, CATEGORIES, PANEL, TESTS } from "./catalog";
+import { CATEGORY, CATEGORIES, PANEL, TESTS, TEST_LIST } from "./catalog";
+import { FORMULAS, HUMAN_ESTIMATES, applyFormulas } from "./formulas";
 import { formatNumber, parseResult, tidyNumber } from "./numbers";
 import { answerKey } from "./reference";
-import { LIMITS, addPanel, addTest, customRow, newSection, sortSections } from "./report";
+import { LIMITS, addPanel, addTest, customRow, newSection, rowFromTest, sortSections, testsIn, withPetReferences } from "./report";
 import { normalize } from "./search";
 import { PATIENT_TYPES, type CategoryKey, type PatientType, type ReportContent, type ReportRow, type ReportSection, type ResultKind } from "./types";
 
@@ -231,16 +232,97 @@ export function currentValue(sections: ReportSection[], result: Pick<DictatedRes
   return found ? { value: found.row.value, derived: Boolean(found.row.derive) } : null;
 }
 
+export type DictationOptions = {
+  /** A pet's report: no estimates fitted to people, and no people's references on the rows it adds. */
+  pet?: boolean;
+};
+
+/** A computed row a dictation fills, as the review lists it. */
+export type ComputedRow = { category: CategoryKey; row: ReportRow; isNew: boolean };
+
+const CATALOG_ORDER = new Map(TEST_LIST.map((test, index) => [test.key, index]));
+const COMPUTED_TESTS = TEST_LIST.filter((test) => test.derive).map((test) => test.key);
+
 /**
- * Merges a reviewed dictation into the report: named panels first (their
- * tests are added even if some were not dictated, so the validation dialog
- * shows what is missing), then each result in its test's row (added when
- * missing; a computed row the speaker dictated keeps the dictated figure),
- * then the notes and the sample's details. Answers the new content and the
- * rows it filled, for the editor to highlight.
+ * The typed results that bring a computed test into the report: its
+ * formula's addedWith, or else the tests it needs, through the computed ones
+ * (Hto for CHCM). Null when it never comes by itself. A pet's report does not
+ * estimate from the Hto, so there CHCM waits for a typed Hb.
  */
-export function applyDictation(content: ReportContent, dictation: Dictation): { content: ReportContent; touched: string[] } {
-  let sections = content.sections;
+function inputsOf(key: string, estimates: boolean, depth = 0): ReadonlySet<string> | null {
+  const formula = TESTS[key]?.derive;
+  if (!formula || depth > 3 || (!estimates && HUMAN_ESTIMATES.has(formula))) return null;
+  const own = FORMULAS[formula].addedWith;
+  if (own === null) return null;
+  if (own) return new Set(own);
+  const inputs = new Set<string>();
+  for (const need of FORMULAS[formula].needs) for (const input of inputsOf(need, estimates, depth + 1) ?? [need]) inputs.add(input);
+  return inputs;
+}
+
+/**
+ * A computed row in its exam's section, beside the results it comes from, in
+ * the panels' order: after the last of them the catalog lists before it
+ * (VCM after the Hto), or else before the first (Hb before the Hto).
+ */
+function withComputedRow(section: ReportSection, key: string, inputs: ReadonlySet<string>, estimates: boolean) {
+  const kin = (test: string | null) => {
+    if (!test) return false;
+    if (inputs.has(test)) return true;
+    const theirs = inputsOf(test, estimates);
+    return Boolean(theirs && [...theirs].some((input) => inputs.has(input)));
+  };
+  const at = CATALOG_ORDER.get(key) ?? Infinity;
+  let after = -1;
+  let first = -1;
+  section.rows.forEach((row, index) => {
+    if (!kin(row.test)) return;
+    if (first < 0) first = index;
+    if ((CATALOG_ORDER.get(row.test as string) ?? Infinity) < at) after = index;
+  });
+  const index = after >= 0 ? after + 1 : first >= 0 ? first : section.rows.length;
+  const row = rowFromTest(TESTS[key], section.rows[after >= 0 ? after : first]?.group ?? "");
+  return { section: { ...section, rows: [...section.rows.slice(0, index), row, ...section.rows.slice(index)] }, row };
+}
+
+/**
+ * Adds the computed rows that the dictated results make possible, as typing
+ * them into a panel would: Hb, VCM, HCM and CHCM with a dictated Hto; LDL and
+ * VLDL with colesterol, HDL and triglicéridos; bilirrubina indirecta,
+ * globulina, the PT ratios… A row comes when every result it is added with
+ * has a value and at least one of them was just dictated. Answers the new
+ * rows' ids.
+ */
+function addComputedRows(sections: ReportSection[], dictated: ReadonlySet<string>, estimates: boolean) {
+  const filled = new Set(sections.flatMap((s) => s.rows.filter((r) => r.test && r.value.trim()).map((r) => r.test as string)));
+  const present = testsIn(sections);
+  const added: string[] = [];
+  for (const key of COMPUTED_TESTS) {
+    const inputs = inputsOf(key, estimates);
+    if (present.has(key) || !inputs?.size) continue;
+    if (![...inputs].every((test) => filled.has(test)) || ![...inputs].some((test) => dictated.has(test))) continue;
+    const section = sections.find((s) => s.category === TESTS[key].category);
+    if (!section || section.rows.length >= LIMITS.rowsPerSection || rowCount(sections) >= LIMITS.rows) continue;
+    const next = withComputedRow(section, key, inputs, estimates);
+    sections = sections.map((s) => (s.id === section.id ? next.section : s));
+    added.push(next.row.id);
+  }
+  return { sections, added };
+}
+
+/** Computed rows that have a value now and had another (or none) before. */
+function recalculated(before: ReportSection[], after: ReportSection[]): ComputedRow[] {
+  const was = new Map(before.flatMap((s) => s.rows.map((r) => [r.id, r.value] as const)));
+  return after.flatMap((section) =>
+    section.rows
+      .filter((row) => row.derive && row.value.trim() && was.get(row.id) !== row.value)
+      .map((row) => ({ category: section.category, row, isNew: !was.has(row.id) })),
+  );
+}
+
+/** The sections with a dictation in them, computed rows included. */
+function mergeSections(before: ReportSection[], dictation: Dictation, { pet = false }: DictationOptions) {
+  let sections = before;
   for (const key of dictation.panels) if (PANEL[key]) sections = addPanel(sections, PANEL[key]);
 
   const touched: string[] = [];
@@ -274,6 +356,42 @@ export function applyDictation(content: ReportContent, dictation: Dictation): { 
     touched.push(row.id);
   }
 
+  const dictated = new Set(dictation.results.map((r) => r.test).filter((test): test is string => Boolean(test)));
+  const withComputed = addComputedRows(sections, dictated, !pet);
+  sections = withComputed.sections;
+  // As the editor does with every row that arrives on a pet's report.
+  if (pet) sections = withPetReferences(sections, before, {});
+  sections = applyFormulas(sections);
+  // A formula that does not apply here (LDL with triglicéridos over 400) adds no empty row.
+  const unused = new Set(sections.flatMap((s) => s.rows).filter((r) => withComputed.added.includes(r.id) && !r.value.trim()).map((r) => r.id));
+  if (unused.size) sections = sections.map((s) => (s.rows.some((r) => unused.has(r.id)) ? { ...s, rows: s.rows.filter((r) => !unused.has(r.id)) } : s));
+
+  return { sections, touched, computed: recalculated(before, sections) };
+}
+
+/** The computed results a dictation will fill, for the review: new rows and the report's own computed rows. */
+export const computedByDictation = (sections: ReportSection[], dictation: Dictation, options: DictationOptions = {}) =>
+  mergeSections(sections, dictation, options).computed;
+
+/**
+ * Merges a reviewed dictation into the report: named panels first (their
+ * tests are added even if some were not dictated, so the validation dialog
+ * shows what is missing), then each result in its test's row (added when
+ * missing; a computed row the speaker dictated keeps the dictated figure),
+ * then every result that can be computed from them, as typing them would
+ * (the Hto brings Hb, VCM, HCM and CHCM), then the notes and the sample's
+ * details. Answers the new content, the rows it filled (dictated and
+ * computed, for the editor to highlight) and the computed ones among them.
+ */
+export function applyDictation(
+  content: ReportContent,
+  dictation: Dictation,
+  options: DictationOptions = {},
+): { content: ReportContent; touched: string[]; computed: string[] } {
+  const merged = mergeSections(content.sections, dictation, options);
+  let sections = merged.sections;
+  const computed = merged.computed.map(({ row }) => row.id);
+
   let notes = content.notes;
   for (const { category, note } of dictation.sectionNotes) {
     const section = sections.find((s) => s.category === category);
@@ -292,7 +410,8 @@ export function applyDictation(content: ReportContent, dictation: Dictation): { 
       sampledDay: dictation.sampledDay ?? content.sampledDay,
       sampledTime: dictation.sampledTime ?? content.sampledTime,
     },
-    touched,
+    touched: [...merged.touched, ...computed],
+    computed,
   };
 }
 

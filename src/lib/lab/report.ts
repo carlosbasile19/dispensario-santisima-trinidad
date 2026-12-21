@@ -3,7 +3,7 @@
 // database only ever stores well-formed sections.
 
 import { CATEGORIES, CATEGORY, PANEL, TESTS, categoryOrder, panelTests } from "./catalog";
-import { FORMULAS, applyFormulas } from "./formulas";
+import { FORMULAS, HUMAN_ESTIMATES, applyFormulas } from "./formulas";
 import { checkable, flagFor, type PatientFacts } from "./reference";
 import {
   PATIENT_TYPES,
@@ -145,9 +145,6 @@ export function withPetReferences(sections: ReportSection[], before: ReportSecti
   });
   return changed ? next : sections;
 }
-
-/** Formulas that estimate from the hematocrit with figures fitted to people. */
-const HUMAN_ESTIMATES: ReadonlySet<string> = new Set(["hemoglobina", "vcm", "hcm"]);
 
 /** Adds a catalog test on its own, to its category's section. */
 export const addTest = (sections: ReportSection[], key: string) => (TESTS[key] ? addTests(sections, TESTS[key].category, [key]) : sections);
