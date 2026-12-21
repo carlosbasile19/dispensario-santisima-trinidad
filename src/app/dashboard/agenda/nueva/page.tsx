@@ -15,7 +15,8 @@ import {
   RowsSkeleton,
   Skeleton,
 } from "@/components/crm/ui";
-import { ageOn, clinicToday, formatDocument, isIsoDate, isTime, isUuid, param, patientName } from "@/lib/crm/clinic";
+import { yearsLabel } from "@/lib/crm/age";
+import { clinicToday, formatDocument, isIsoDate, isTime, isUuid, param, patientName } from "@/lib/crm/clinic";
 import { getProfessionals, getServices } from "@/lib/crm/data";
 import { petLine } from "@/lib/crm/pets";
 import { getViewer } from "@/lib/crm/viewer";
@@ -194,7 +195,7 @@ async function BookingStep({ patientId, slot }: { patientId: string; slot: Slot 
   const [{ data: patient }, services, professionals, viewer, today] = await Promise.all([
     supabase
       .from("patients")
-      .select("id, first_name, last_name, id_type, id_number, phone, birth_date, kind, species, breed, owner_first_name, owner_last_name")
+      .select("id, first_name, last_name, id_type, id_number, phone, birth_date, estimated_birth_date, kind, species, breed, owner_first_name, owner_last_name")
       .eq("id", patientId)
       .maybeSingle(),
     getServices(),
@@ -233,7 +234,7 @@ async function BookingStep({ patientId, slot }: { patientId: string; slot: Slot 
             <p className="truncate text-[13px] text-muted">
               {(patient.kind === "pet"
                 ? [petLine(patient), patient.phone]
-                : [document ?? "Sin cédula", patient.birth_date ? `${ageOn(patient.birth_date, today)} años` : null, patient.phone]
+                : [document ?? "Sin cédula", yearsLabel(patient, today), patient.phone]
               )
                 .filter(Boolean)
                 .join(" · ")}

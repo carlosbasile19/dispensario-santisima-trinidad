@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 
+import { readBirthOrAge } from "@/lib/crm/age";
 import { isIsoDate, isTime, isUuid, clinicToday, parseDocument } from "@/lib/crm/clinic";
 import { dbErrorMessage, type FormState } from "@/lib/crm/form-state";
 import { getViewer } from "@/lib/crm/viewer";
@@ -31,10 +32,9 @@ export async function savePatient(_prev: FormState, formData: FormData): Promise
   if ("error" in parsed) return { error: parsed.error };
   const { document } = parsed;
 
-  const birthDate = String(formData.get("birth_date") ?? "");
-  if (birthDate && (!isIsoDate(birthDate) || birthDate < "1900-01-01" || birthDate > (await clinicToday()))) {
-    return { error: "Revisa la fecha de nacimiento." };
-  }
+  // One of the two: the age prints on the lab report.
+  const born = readBirthOrAge(formData, await clinicToday());
+  if ("error" in born) return { error: born.error };
   const sex = formData.get("sex");
   const email = text(formData, "email", 120);
   if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { error: "Revisa el correo." };
@@ -49,7 +49,7 @@ export async function savePatient(_prev: FormState, formData: FormData): Promise
     first_name: firstName,
     last_name: lastName,
     ...document,
-    birth_date: birthDate || null,
+    ...born,
     sex: sex === "F" || sex === "M" ? sex : null,
     phone: text(formData, "phone", 30),
     email: email?.toLowerCase() ?? null,

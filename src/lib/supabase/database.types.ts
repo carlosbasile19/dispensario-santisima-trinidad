@@ -1302,6 +1302,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           email: string | null
+          estimated_birth_date: string | null
           first_name: string
           id: string
           id_number: string | null
@@ -1331,6 +1332,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           email?: string | null
+          estimated_birth_date?: string | null
           first_name: string
           id?: string
           id_number?: string | null
@@ -1360,6 +1362,7 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           email?: string | null
+          estimated_birth_date?: string | null
           first_name?: string
           id?: string
           id_number?: string | null
@@ -2199,6 +2202,7 @@ export type Database = {
           owner_last_name: string | null
           owner_id_type: string | null
           owner_id_number: string | null
+          estimated_birth_date: string | null
         }[]
       }
       search_patients: {
@@ -2209,6 +2213,7 @@ export type Database = {
           created_at: string
           created_by: string | null
           email: string | null
+          estimated_birth_date: string | null
           first_name: string
           id: string
           id_number: string | null

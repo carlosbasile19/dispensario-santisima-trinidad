@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { BirthOrAge } from "@/components/crm/birth-or-age";
 import { ActionForm, Field, ModalActions, SubmitButton } from "@/components/crm/forms";
 import { Select } from "@/components/crm/select";
 import { inputClass } from "@/components/crm/styles";
@@ -17,6 +18,7 @@ export type Pet = Pick<
   | "species"
   | "breed"
   | "birth_date"
+  | "estimated_birth_date"
   | "sex"
   | "owner_first_name"
   | "owner_last_name"
@@ -128,10 +130,8 @@ export function PetForm({
             />
           </Field>
         </div>
-        <div className="grid gap-4 sm:grid-cols-[1fr_200px]">
-          <Field label="Fecha de nacimiento" hint="Si no la saben, una aproximada: la edad sale en el informe.">
-            <input type="date" name="birth_date" min="1900-01-01" max={today} defaultValue={values?.birth_date ?? ""} className={inputClass} />
-          </Field>
+        <div className="grid gap-4 sm:grid-cols-[1fr_1fr_200px]">
+          <BirthOrAge birthDate={values?.birth_date} estimatedBirthDate={values?.estimated_birth_date} today={today} />
           <Field label="Sexo">
             <Select name="sex" defaultValue={values?.sex ?? ""} options={SEX_OPTIONS} searchable={false} panelMinWidth={180} />
           </Field>

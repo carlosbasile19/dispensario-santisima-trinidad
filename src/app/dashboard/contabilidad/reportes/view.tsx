@@ -449,7 +449,7 @@ function Patients({ report }: { report: Report }) {
               Edad
               {noBirthDate > 0 && (
                 <span className="ml-1.5 text-[12px] font-normal text-stone">
-                  {formatCount(noBirthDate)} sin fecha de nacimiento
+                  {formatCount(noBirthDate)} sin fecha de nacimiento ni edad
                 </span>
               )}
             </p>

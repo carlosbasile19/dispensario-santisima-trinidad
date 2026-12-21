@@ -28,7 +28,6 @@ import {
   STATUS_ACTIONS,
   STATUS_INFO,
   UNBILLED_STATUSES,
-  ageOn,
   clinicToday,
   endTime,
   formatDay,
@@ -40,6 +39,7 @@ import {
   localTime,
   patientName,
 } from "@/lib/crm/clinic";
+import { ageFrom, yearsLabel } from "@/lib/crm/age";
 import { getAppointment, getBalances, getProfessionals, getRecentRates, getServices, getTodayRate } from "@/lib/crm/data";
 import { formatBs, formatRate, formatUsd, toCents, toRate, usdToBs } from "@/lib/crm/money";
 import { ownerName, speciesLine } from "@/lib/crm/pets";
@@ -465,13 +465,13 @@ async function Appointment({ params, viewer }: { params: Params; viewer: Viewer 
                 {(pet
                   ? [
                       ["Especie", speciesLine(patient)],
-                      ["Edad", patient.birth_date ? formatAge(patient.birth_date, today) : "—"],
+                      ["Edad", formatAge(ageFrom(patient), today) ?? "—"],
                       ["Propietario", ownerName(patient)],
                       ["Teléfono", patient.phone ?? "—"],
                     ]
                   : [
                       ["Documento", formatDocument(patient) ?? "Sin cédula"],
-                      ["Edad", patient.birth_date ? `${ageOn(patient.birth_date, today)} años` : "—"],
+                      ["Edad", yearsLabel(patient, today) ?? "—"],
                       ["Teléfono", patient.phone ?? "—"],
                     ]
                 ).map(([label, value]) => (

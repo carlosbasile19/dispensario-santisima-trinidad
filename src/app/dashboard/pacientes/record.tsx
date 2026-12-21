@@ -7,6 +7,7 @@ import { Pagination } from "@/components/crm/pagination";
 import { Modal } from "@/components/crm/modal";
 import { PetMark } from "@/components/crm/pet-mark";
 import { Avatar, Badge, Card, CardHeader, EmptyState, PageHeader, RowsSkeleton, Skeleton } from "@/components/crm/ui";
+import { yearsLabel } from "@/lib/crm/age";
 import { ageOn, clinicToday, formatDay, formatDocument, isUuid, localDay, patientName } from "@/lib/crm/clinic";
 import { getBalances, getPatientAppointments, getPatientVisitSummary, getProfessionals } from "@/lib/crm/data";
 import { listLabReports } from "@/lib/lab/data";
@@ -94,7 +95,7 @@ export async function PatientRecord({
   const { data: patient } = await supabase
     .from("patients")
     .select(
-      "id, kind, first_name, last_name, id_type, id_number, birth_date, sex, phone, email, address, notes, created_at, whatsapp_consent, species, breed, owner_first_name, owner_last_name, owner_id_type, owner_id_number",
+      "id, kind, first_name, last_name, id_type, id_number, birth_date, estimated_birth_date, sex, phone, email, address, notes, created_at, whatsapp_consent, species, breed, owner_first_name, owner_last_name, owner_id_type, owner_id_number",
     )
     .eq("id", id)
     .maybeSingle();
@@ -135,7 +136,9 @@ export async function PatientRecord({
   const facts: [string, string][] = pet
     ? [
         ["Especie", speciesLine(patient)],
-        ["Nacimiento", patient.birth_date ? `${formatDay(patient.birth_date, "short")} · ${formatAge(patient.birth_date, today)}` : "—"],
+        patient.birth_date || !patient.estimated_birth_date
+          ? ["Nacimiento", patient.birth_date ? `${formatDay(patient.birth_date, "short")} · ${formatAge(patient.birth_date, today)}` : "—"]
+          : ["Edad", formatAge(patient.estimated_birth_date, today) ?? "—"],
         ["Sexo", petSexLabel(patient.sex) ?? "—"],
         ["Propietario", ownerName(patient)],
         ["Cédula", ownerDocument(patient) ?? "Sin registrar"],
@@ -146,7 +149,9 @@ export async function PatientRecord({
       ]
     : [
         ["Documento", formatDocument(patient) ?? "Sin cédula"],
-        ["Nacimiento", patient.birth_date ? `${formatDay(patient.birth_date, "short")} · ${ageOn(patient.birth_date, today)} años` : "—"],
+        patient.birth_date || !patient.estimated_birth_date
+          ? ["Nacimiento", patient.birth_date ? `${formatDay(patient.birth_date, "short")} · ${ageOn(patient.birth_date, today)} años` : "—"]
+          : ["Edad", yearsLabel(patient, today) ?? "—"],
         ["Sexo", patient.sex === "F" ? "Femenino" : patient.sex === "M" ? "Masculino" : "—"],
         ["Teléfono", patient.phone ?? "—"],
         ["WhatsApp", whatsApp],

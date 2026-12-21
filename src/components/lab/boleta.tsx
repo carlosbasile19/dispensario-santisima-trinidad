@@ -1,6 +1,7 @@
 import Image from "next/image";
 
 import { BioanalisisLogo } from "@/components/service-logo";
+import { ageFrom } from "@/lib/crm/age";
 import { SPECIES_INFO, isSpecies, ownerDocument, ownerName, petSexShort, subjectName } from "@/lib/crm/pets";
 import { LAB_INFO } from "@/lib/lab/config";
 import { clockTime, dayShort, documentOf, stampDay, stampTime } from "@/lib/lab/format";
@@ -406,7 +407,7 @@ function Header({ report, page, pages, fluid = false }: { report: BoletaReport; 
           {pet ? pet.name : subjectName(patient)}
         </Box>
         <Box fluid={fluid}>{(pet ? petSexShort(patient.sex) : patient.sex) ?? "—"}</Box>
-        <Box fluid={fluid}>{formatAge(patient.birth_date, content.sampledDay) ?? "—"}</Box>
+        <Box fluid={fluid}>{formatAge(ageFrom(patient), content.sampledDay) ?? "—"}</Box>
         <Box fluid={fluid}>{dayShort(content.sampledDay)}</Box>
         <Box fluid={fluid}>{clockTime(content.sampledTime)}</Box>
       </div>

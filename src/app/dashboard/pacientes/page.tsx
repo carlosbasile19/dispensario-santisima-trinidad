@@ -6,7 +6,8 @@ import { Pagination } from "@/components/crm/pagination";
 import { SearchForm } from "@/components/crm/search-form";
 import { Icon } from "@/components/crm/icons";
 import { Avatar, Card, CardHeader, EmptyState, PageHeader, RowsSkeleton, Skeleton, td, th } from "@/components/crm/ui";
-import { ageOn, clinicToday, formatDay, formatDocument, localDay, param, patientName } from "@/lib/crm/clinic";
+import { yearsLabel } from "@/lib/crm/age";
+import { clinicToday, formatDay, formatDocument, localDay, param, patientName } from "@/lib/crm/clinic";
 import { PAGE_SIZE, pageNumber } from "@/lib/crm/pagination";
 import { getViewer, type Viewer } from "@/lib/crm/viewer";
 import { createClient } from "@/lib/supabase/server";
@@ -100,7 +101,7 @@ async function PatientTable({
                     {p.last_name}, {p.first_name}
                   </span>
                   <span className="mt-1 block truncate text-[13px] text-muted">
-                    {[formatDocument(p) ?? "Sin cédula", p.birth_date && `${ageOn(p.birth_date, today)} años`, p.phone]
+                    {[formatDocument(p) ?? "Sin cédula", yearsLabel(p, today), p.phone]
                       .filter(Boolean)
                       .join(" · ")}
                   </span>
@@ -130,7 +131,7 @@ async function PatientTable({
                   </Link>
                 </td>
                 <td className={`${td} font-mono text-[13px] whitespace-nowrap`}>{formatDocument(p) ?? "—"}</td>
-                <td className={td}>{p.birth_date ? `${ageOn(p.birth_date, today)} años` : "—"}</td>
+                <td className={td}>{yearsLabel(p, today) ?? "—"}</td>
                 <td className={`${td} whitespace-nowrap`}>{p.phone ?? "—"}</td>
                 <td className={`${td} whitespace-nowrap text-muted`}>{formatDay(localDay(p.created_at), "short")}</td>
               </tr>

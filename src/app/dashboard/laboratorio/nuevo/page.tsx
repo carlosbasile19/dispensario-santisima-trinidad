@@ -7,7 +7,8 @@ import { ActionForm, SubmitButton } from "@/components/crm/forms";
 import { Icon } from "@/components/crm/icons";
 import { PetMark } from "@/components/crm/pet-mark";
 import { Avatar, Card, CardHeader, EmptyState, FormSkeleton, NoAccess, PageHeader, RowsSkeleton, Skeleton } from "@/components/crm/ui";
-import { addDays, ageOn, clinicToday, formatDay, formatDocument, formatTime, isUuid, localDay, param, patientName } from "@/lib/crm/clinic";
+import { ageFrom, yearsLabel } from "@/lib/crm/age";
+import { addDays, clinicToday, formatDay, formatDocument, formatTime, isUuid, localDay, param, patientName } from "@/lib/crm/clinic";
 import { ownerName, petSexLabel, speciesLine } from "@/lib/crm/pets";
 import { getViewer } from "@/lib/crm/viewer";
 import { formatAge } from "@/lib/lab/reference";
@@ -105,7 +106,7 @@ async function PatientResults({ query }: { query: string }) {
   if (!query.trim()) {
     const { data: visits } = await supabase
       .from("appointments")
-      .select("id, starts_at, status, patients(id, first_name, last_name, id_type, id_number, birth_date, kind, species, breed, owner_first_name, owner_last_name)")
+      .select("id, starts_at, status, patients(id, first_name, last_name, id_type, id_number, birth_date, estimated_birth_date, kind, species, breed, owner_first_name, owner_last_name)")
       .gte("starts_on", addDays(today, -1))
       .lte("starts_on", today)
       .not("status", "in", "(cancelled,no_show)")
@@ -146,6 +147,7 @@ type PatientLike = {
   id_type: string | null;
   id_number: string | null;
   birth_date: string | null;
+  estimated_birth_date: string | null;
   kind: string;
   species: string | null;
   breed: string | null;
@@ -164,8 +166,8 @@ function PatientList({ patients, today }: { patients: PatientLike[]; today: stri
               <span className="block truncate text-sm font-medium">{p.kind === "pet" ? p.first_name : `${p.last_name}, ${p.first_name}`}</span>
               <span className="block text-[13px] text-muted">
                 {(p.kind === "pet"
-                  ? [speciesLine(p), p.birth_date ? formatAge(p.birth_date, today) : null, `de ${ownerName(p)}`]
-                  : [formatDocument(p) ?? "Sin cédula", p.birth_date ? `${ageOn(p.birth_date, today)} años` : null]
+                  ? [speciesLine(p), formatAge(ageFrom(p), today), `de ${ownerName(p)}`]
+                  : [formatDocument(p) ?? "Sin cédula", yearsLabel(p, today)]
                 )
                   .filter(Boolean)
                   .join(" · ")}
@@ -184,7 +186,7 @@ async function VisitStep({ patientId, preselected }: { patientId: string; presel
   const [{ data: patient }, { data: visits }] = await Promise.all([
     supabase
       .from("patients")
-      .select("id, first_name, last_name, id_type, id_number, birth_date, sex, kind, species, breed, owner_first_name, owner_last_name")
+      .select("id, first_name, last_name, id_type, id_number, birth_date, estimated_birth_date, sex, kind, species, breed, owner_first_name, owner_last_name")
       .eq("id", patientId)
       .maybeSingle(),
     supabase
@@ -223,8 +225,8 @@ async function VisitStep({ patientId, preselected }: { patientId: string; presel
           <p className="truncate font-medium">{patient.kind === "pet" ? patient.first_name : patientName(patient)}</p>
           <p className="text-[13px] text-muted">
             {(patient.kind === "pet"
-              ? [speciesLine(patient), patient.birth_date ? formatAge(patient.birth_date, today) : null, petSexLabel(patient.sex), `de ${ownerName(patient)}`]
-              : [formatDocument(patient) ?? "Sin cédula", patient.birth_date ? `${ageOn(patient.birth_date, today)} años` : null, patient.sex === "F" ? "Femenino" : patient.sex === "M" ? "Masculino" : null]
+              ? [speciesLine(patient), formatAge(ageFrom(patient), today), petSexLabel(patient.sex), `de ${ownerName(patient)}`]
+              : [formatDocument(patient) ?? "Sin cédula", yearsLabel(patient, today), patient.sex === "F" ? "Femenino" : patient.sex === "M" ? "Masculino" : null]
             )
               .filter(Boolean)
               .join(" · ")}

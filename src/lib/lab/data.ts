@@ -17,7 +17,7 @@ type Status = Database["public"]["Enums"]["lab_report_status"];
 const REPORT_FIELDS =
   "id, number, status, revision, patient_id, appointment_id, patient_type, sampled_at, requested_by, notes, sections, summary, patient_snapshot, signer, finalized_at, finalized_by, reopened_at, reopen_reason, created_by, created_at, updated_at";
 const PET_FIELDS = "kind, species, breed, owner_first_name, owner_last_name, owner_id_type, owner_id_number";
-const PATIENT_FIELDS = `id, first_name, last_name, id_type, id_number, birth_date, sex, phone, phone_e164, whatsapp_consent, ${PET_FIELDS}`;
+const PATIENT_FIELDS = `id, first_name, last_name, id_type, id_number, birth_date, estimated_birth_date, sex, phone, phone_e164, whatsapp_consent, ${PET_FIELDS}`;
 
 /** Today's record of the report's patient. A pet's phone and consent are its owner's. */
 export type LabPatient = ReportPatient & {
@@ -45,6 +45,7 @@ const livePatientOf = (row: PatientRow): LabPatient => ({
   id_type: row.id_type,
   id_number: row.id_number,
   birth_date: row.birth_date,
+  estimated_birth_date: row.estimated_birth_date,
   sex: row.sex,
   phone: row.phone,
   phone_e164: row.phone_e164,
@@ -87,6 +88,8 @@ const asPatient = (value: unknown): ReportPatient | null => {
     id_type: text("id_type"),
     id_number: text("id_number"),
     birth_date: text("birth_date"),
+    // Copies of patients who gave an age instead of a birth date (none before Edad).
+    estimated_birth_date: text("estimated_birth_date"),
     sex: text("sex"),
     // A pet's copy carries its species and owner (reports validated before Mascotas have none).
     pet: reportPet(p),
@@ -108,8 +111,8 @@ function toReport(row: Row): LabReport {
   const snapshot = row.status === "final" ? asPatient(row.patient_snapshot) : null;
   const patient: ReportPatient = snapshot ??
     (live
-      ? { first_name: live.first_name, last_name: live.last_name, id_type: live.id_type, id_number: live.id_number, birth_date: live.birth_date, sex: live.sex, pet: live.pet }
-      : { first_name: "Paciente", last_name: "", id_type: null, id_number: null, birth_date: null, sex: null });
+      ? { first_name: live.first_name, last_name: live.last_name, id_type: live.id_type, id_number: live.id_number, birth_date: live.birth_date, estimated_birth_date: live.estimated_birth_date, sex: live.sex, pet: live.pet }
+      : { first_name: "Paciente", last_name: "", id_type: null, id_number: null, birth_date: null, estimated_birth_date: null, sex: null });
   const sampledDay = localDay(row.sampled_at);
   const patientType = (PATIENT_TYPES as readonly string[]).includes(row.patient_type) ? (row.patient_type as PatientType) : "contado";
   return {

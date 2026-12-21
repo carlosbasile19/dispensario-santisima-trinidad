@@ -10,6 +10,7 @@ import { Document, Image, Page, Path, Rect, Circle, StyleSheet, Svg, Text, View 
 
 import { CATEGORY } from "../catalog";
 import { LAB_DISCLAIMER, LAB_INFO, LAB_PET_DISCLAIMER, LAB_UNSIGNED_NOTICE } from "../config";
+import { ageFrom } from "@/lib/crm/age";
 import { ownerDocument, ownerName, speciesLine, subjectName, subjectSex } from "@/lib/crm/pets";
 import { clockTime, dayLong, documentOf, stampLong } from "../format";
 import { FLAG_INFO, flagFor, formatAge, rangeBar, referenceLines, type PatientFacts } from "../reference";
@@ -355,7 +356,7 @@ export function LabReportDocument({ report, assets, lock }: { report: PdfReport;
   const draft = report.status === "draft";
   const sections = printedSections(content.sections);
   const { results, flagged, within } = tally(sections, facts);
-  const age = formatAge(patient.birth_date, content.sampledDay);
+  const age = formatAge(ageFrom(patient), content.sampledDay);
   const issued = report.finalizedAt ?? report.generatedAt;
 
   return (

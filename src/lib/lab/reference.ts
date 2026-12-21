@@ -3,6 +3,8 @@
 // clinic's spreadsheets did with IF(SEXO=…). The same functions run in the
 // editor, the printed boleta and the PDF, so all three always agree.
 
+import { ageFrom, monthsOn, yearsOn } from "@/lib/crm/age";
+
 import { formatNumber, parseResult } from "./numbers";
 import type { Flag, RefRule, ReportPatient, ReportRow, Sex } from "./types";
 
@@ -13,27 +15,14 @@ export type PatientFacts = {
   pet?: boolean;
 };
 
-/** Whole years between a birth date and a day, both "YYYY-MM-DD". */
-function yearsOn(birthDate: string, day: string) {
-  const [by, bm, bd] = birthDate.split("-").map(Number);
-  const [y, m, d] = day.split("-").map(Number);
-  return y - by - (m < bm || (m === bm && d < bd) ? 1 : 0);
-}
-
-/** Whole months between a birth date and a day. */
-function monthsOn(birthDate: string, day: string) {
-  const [by, bm, bd] = birthDate.split("-").map(Number);
-  const [y, m, d] = day.split("-").map(Number);
-  return (y - by) * 12 + (m - bm) - (d < bd ? 1 : 0);
-}
-
-export function patientFacts(patient: Pick<ReportPatient, "sex" | "birth_date" | "pet">, day: string): PatientFacts {
+export function patientFacts(patient: Pick<ReportPatient, "sex" | "birth_date" | "estimated_birth_date" | "pet">, day: string): PatientFacts {
   const sex = patient.sex === "F" || patient.sex === "M" ? patient.sex : null;
-  const age = patient.birth_date ? yearsOn(patient.birth_date, day) : null;
+  const from = ageFrom(patient);
+  const age = from ? yearsOn(from, day) : null;
   return { sex, age: age !== null && age >= 0 ? age : null, ...(patient.pet ? { pet: true } : {}) };
 }
 
-/** "34 años", "1 año", "8 meses". */
+/** "34 años", "1 año", "8 meses", from a birth date or an estimate (see ageFrom). */
 export function formatAge(birthDate: string | null, day: string) {
   if (!birthDate) return null;
   const years = yearsOn(birthDate, day);

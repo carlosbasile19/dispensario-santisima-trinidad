@@ -183,6 +183,8 @@ export type ReportPatient = {
   id_type: string | null;
   id_number: string | null;
   birth_date: string | null;
+  /** The birth date implied by the age the patient gave instead (edad); the report prints that age. Never a PDF key. */
+  estimated_birth_date: string | null;
   sex: string | null;
   /** A pet (Mascotas): its species and owner. Absent or null for a person. */
   pet?: ReportPet | null;
