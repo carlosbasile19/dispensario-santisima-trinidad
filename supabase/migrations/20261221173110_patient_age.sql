@@ -22,7 +22,10 @@ grant insert (estimated_birth_date) on public.patients to authenticated;
 grant update (estimated_birth_date) on public.patients to authenticated;
 
 -- The Pacientes and Mascotas lists: as before, with the estimate for the age column.
-drop function public.search_patients_page(text, integer, integer, text);
+-- A function's columns cannot change in place, so the old one steps aside
+-- under another name (nothing calls it; a later migration can remove it) and
+-- the new one takes its name.
+alter function public.search_patients_page(text, integer, integer, text) rename to search_patients_page_before_age;
 create function public.search_patients_page(
   query text default '', page_offset integer default 0, page_size integer default 51,
   patient_kind text default 'person'
