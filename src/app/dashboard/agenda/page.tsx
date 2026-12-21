@@ -22,6 +22,7 @@ import { STATUS_INFO, addDays, clinicToday, formatDay, isIsoDate, isUuid, param 
 import { getAppointmentsOn, getBalances, getProfessionals, getRecentRates, getTodayRate } from "@/lib/crm/data";
 import { ROLE_INFO } from "@/lib/crm/roles";
 import { getViewer, type Viewer } from "@/lib/crm/viewer";
+import { AgendaTabs } from "./tabs";
 
 export const metadata: Metadata = { title: "Agenda" };
 
@@ -56,6 +57,7 @@ export default async function AgendaPage({ searchParams }: PageProps<"/dashboard
           )
         }
       />
+      <AgendaTabs active="citas" viewer={viewer} />
 
       <Suspense fallback={<DayBarSkeleton />}>
         <DayBar searchParams={searchParams} own={own} />
