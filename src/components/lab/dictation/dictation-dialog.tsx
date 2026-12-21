@@ -4,13 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Icon } from "@/components/crm/icons";
 import { inputClass } from "@/components/crm/styles";
-import { TESTS } from "@/lib/lab/catalog";
-import { DICTATION_LIMITS, houseValue, type Dictation, type DictatedResult, type DictationEvent } from "@/lib/lab/dictation";
+import { DICTATION_LIMITS, type Dictation, type DictatedResult, type DictationEvent } from "@/lib/lab/dictation";
 import { detectMentions } from "@/lib/lab/dictation-detect";
 import type { PatientFacts } from "@/lib/lab/reference";
 import type { ReportSection } from "@/lib/lab/types";
 import { Dialog } from "../dialog";
-import { ReviewDetails, ReviewList, ReviewTotals, startReview, type Review } from "./dictation-review";
+import { ReviewDetails, ReviewList, ReviewTotals, reviewed, startReview, type Review } from "./dictation-review";
 import { useMicLevel } from "./use-mic-level";
 import { useSpeech, useSpeechSupport } from "./use-speech";
 import { VoiceOrb, type OrbState } from "./voice-orb";
@@ -72,20 +71,6 @@ async function readEvents(response: Response, onEvent: (event: DictationEvent) =
       newline = buffer.indexOf("\n");
     }
   }
-}
-
-/** The review as the report receives it: results left out are dropped, corrected figures tidied. */
-function reviewed(review: Review): Dictation {
-  const d = review.draft;
-  return {
-    ...d,
-    results: d.results
-      .filter((r) => !review.skipped[r.id] && r.value.trim())
-      .map((r) => ({ ...r, value: houseValue(r.value, r.kind, r.test ? TESTS[r.test]?.options : [], r.unit) })),
-    sectionNotes: d.sectionNotes.filter((n) => n.note.trim()),
-    notes: d.notes.trim(),
-    requestedBy: d.requestedBy.trim(),
-  };
 }
 
 export function DictationDialog({

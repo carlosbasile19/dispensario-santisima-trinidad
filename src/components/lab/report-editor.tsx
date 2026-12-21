@@ -82,7 +82,7 @@ export function ReportEditor(props: EditorProps) {
   const [dictationStatus, setDictationStatus] = useState<DictationStatus>("idle");
   /** Rows the last dictation filled, glowing for a moment. */
   const [flashed, setFlashed] = useState<ReadonlySet<string>>(new Set());
-  const [applied, setApplied] = useState<{ count: number; key: number } | null>(null);
+  const [applied, setApplied] = useState<{ count: number; computed: number; key: number } | null>(null);
   /** The version last saved, for the PDF preview's address. */
   const [savedAt, setSavedAt] = useState(props.updatedAt);
 
@@ -185,7 +185,7 @@ export function ReportEditor(props: EditorProps) {
   };
 
   const applyDictated = (dictated: Dictation, then: "stay" | "validate") => {
-    const { content: next, touched } = applyDictation(content, dictated);
+    const { content: next, touched, computed } = applyDictation(content, dictated, { pet: Boolean(pet) });
     update(() => next);
     setDictating(false);
     setFlashed(new Set(touched));
@@ -194,7 +194,7 @@ export function ReportEditor(props: EditorProps) {
       setValidating(true);
       return;
     }
-    setApplied({ count: dictated.results.length, key: Date.now() });
+    setApplied({ count: dictated.results.length, computed: computed.length, key: Date.now() });
     const first = next.sections.find((section) => section.rows.some((row) => touched.includes(row.id)));
     if (first) requestAnimationFrame(() => document.getElementById(`section-${first.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
   };
@@ -444,7 +444,8 @@ export function ReportEditor(props: EditorProps) {
           </span>
           <p className="min-w-0 flex-1 text-[13px] leading-snug text-navy">
             <span className="font-medium">
-              {applied.count} {applied.count === 1 ? "resultado dictado" : "resultados dictados"} en el informe.
+              {applied.count} {applied.count === 1 ? "resultado dictado" : "resultados dictados"}
+              {applied.computed > 0 && ` y ${applied.computed} ${applied.computed === 1 ? "calculado" : "calculados"}`} en el informe.
             </span>{" "}
             <span className="text-muted max-sm:hidden">Se guarda solo; valídalo cuando esté completo.</span>
           </p>

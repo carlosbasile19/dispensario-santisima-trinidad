@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 const { arrayItemReader } = await import("../src/lib/lab/json-stream.ts");
-const { applyDictation, emptyDictation, missingFromPanels, normalizeDictation, normalizeResult } = await import("../src/lib/lab/dictation.ts");
+const { applyDictation, computedByDictation, emptyDictation, missingFromPanels, normalizeDictation, normalizeResult } = await import("../src/lib/lab/dictation.ts");
 const { detectMentions, sessionText } = await import("../src/lib/lab/dictation-detect.ts");
 const { DICTATION_SCHEMA, DICTATION_SYSTEM, dictationUserTurn } = await import("../src/lib/lab/dictation-prompt.ts");
 const { TEST_LIST } = await import("../src/lib/lab/catalog.ts");
@@ -147,11 +147,117 @@ test("applying adds the named panels and fills each dictated row", () => {
   const lactate = chemistry.rows.find((r) => r.label === "Lactato");
   assert.equal(lactate.test, null);
   assert.equal(lactate.unit, "mmol/L");
-  assert.equal(touched.length, 5);
+  assert.equal(touched.length, 7, "the five dictated rows and the VCM and HCM computed from them");
   assert.equal(next.notes, "Muestra en ayunas.");
   assert.equal(next.requestedBy, "Dra. Pérez");
   assert.equal(next.patientType, "seguro");
   assert.equal(next.sampledTime, "08:00", "not said, not changed");
+});
+
+const rowsOf = (next, category) => next.sections.find((s) => s.category === category).rows.map((r) => `${r.test} ${r.value}`);
+
+test("a dictated Hto brings Hb, VCM, HCM and CHCM, computed and in the panel's order", () => {
+  // Report Nº 26 as dictated on 2026-12-21: no panel named, so no computed row was added.
+  const dictation = normalizeDictation({
+    results: [
+      result({ test: "hematocrito", value: "41" }),
+      result({ test: "leucocitos", value: "8.100" }),
+      result({ test: "plaquetas", value: "266.000" }),
+      result({ test: "segmentados", value: "73" }),
+      result({ test: "linfocitos", value: "27" }),
+    ],
+  });
+  const { content: next, touched, computed } = applyDictation(content(), dictation);
+  // The figures of report Nº 23 (Hto 41), typed by hand the same day.
+  assert.deepEqual(rowsOf(next, "hematologia"), [
+    "hemoglobina 13,1",
+    "hematocrito 41",
+    "vcm 87,3",
+    "hcm 27,0",
+    "chcm 32,0",
+    "leucocitos 8.100",
+    "plaquetas 266.000",
+    "segmentados 73",
+    "linfocitos 27",
+  ]);
+  assert.equal(computed.length, 4);
+  assert.equal(touched.length, 9, "the computed rows flash too");
+  const blood = next.sections.find((s) => s.category === "hematologia");
+  assert.ok(blood.rows.filter((r) => ["hemoglobina", "vcm", "hcm", "chcm"].includes(r.test)).every((r) => r.derive), "they stay computed");
+
+  const preview = computedByDictation([], dictation);
+  assert.deepEqual(
+    preview.map(({ row, isNew }) => `${row.test} ${row.value} ${isNew}`),
+    ["hemoglobina 13,1 true", "vcm 87,3 true", "hcm 27,0 true", "chcm 32,0 true"],
+    "the review shows the same figures before applying",
+  );
+});
+
+test("the review lists a panel's computed rows the dictation fills", () => {
+  const sections = addPanel([], PANEL.hematologia_completa);
+  const preview = computedByDictation(sections, normalizeDictation({ results: [result({ test: "hematocrito", value: "38" })] }));
+  assert.deepEqual(
+    preview.map(({ row, isNew }) => `${row.test} ${row.value} ${isNew}`),
+    ["hemoglobina 12,2 false", "vcm 86,8 false", "hcm 26,8 false", "chcm 32,0 false"],
+  );
+});
+
+test("lipids bring LDL and VLDL with the whole profile, never the risk indices", () => {
+  const lipids = (fields) => normalizeDictation({ results: Object.entries(fields).map(([test, value]) => result({ test, value })) });
+  const full = applyDictation(content(), lipids({ glicemia: "83", colesterol_total: "178", hdl: "42", trigliceridos: "34", acido_urico: "3,7" })).content;
+  // Report Nº 23's figures.
+  assert.deepEqual(rowsOf(full, "quimica"), ["glicemia 83", "colesterol_total 178", "hdl 42", "ldl 129,2", "vldl 6,8", "trigliceridos 34", "acido_urico 3,7"]);
+
+  const noHdl = applyDictation(content(), lipids({ glicemia: "90", colesterol_total: "190", trigliceridos: "120" })).content;
+  assert.deepEqual(rowsOf(noHdl, "quimica"), ["glicemia 90", "colesterol_total 190", "trigliceridos 120"], "«Glicemia, colesterol y triglicéridos» prints no VLDL");
+
+  const high = applyDictation(content(), lipids({ colesterol_total: "250", hdl: "40", trigliceridos: "450" })).content;
+  assert.deepEqual(rowsOf(high, "quimica"), ["colesterol_total 250", "hdl 40", "vldl 90,0", "trigliceridos 450"], "Friedewald does not apply over 400: no empty LDL row");
+});
+
+test("other exams compute what they can, beside their inputs", () => {
+  const dictate = (fields) => applyDictation(content(), normalizeDictation({ results: Object.entries(fields).map(([test, value]) => result({ test, value })) })).content;
+  assert.deepEqual(rowsOf(dictate({ bilirrubina_total: "1,2", bilirrubina_directa: "0,3", tgo: "25" }), "quimica"), [
+    "bilirrubina_total 1,2",
+    "bilirrubina_directa 0,3",
+    "bilirrubina_indirecta 0,90",
+    "tgo 25",
+  ]);
+  assert.deepEqual(rowsOf(dictate({ proteinas_totales: "7", albumina: "4" }), "quimica"), ["proteinas_totales 7", "albumina 4", "globulina 3,0", "relacion_ag 1,33"]);
+  assert.deepEqual(
+    rowsOf(dictate({ pt_control: "12", pt_paciente: "13", isi: "1" }), "coagulacion"),
+    ["pt_control 12", "pt_paciente 13", "pt_actividad 83", "pt_razon 1,08", "isi 1", "inr 1,08"],
+  );
+  assert.deepEqual(rowsOf(dictate({ vsg_1: "10", vsg_2: "20" }), "hematologia"), ["vsg_1 10", "vsg_2 20", "katz 10,0"]);
+  assert.deepEqual(rowsOf(dictate({ hierro: "90", hierro_insaturado: "210" }), "hierro"), [
+    "hierro 90",
+    "hierro_insaturado 210",
+    "tibc 300",
+    "saturacion_transferrina 30",
+  ]);
+  assert.deepEqual(rowsOf(dictate({ pt_control: "12" }), "coagulacion"), ["pt_control 12"], "half the inputs compute nothing");
+});
+
+test("computed rows come only with what was just dictated", () => {
+  // A report whose Hto was typed alone, before: dictating the white cells leaves it as it was.
+  const typed = applyDictation(content(), normalizeDictation({ results: [result({ test: "hematocrito", value: "40" })] })).content;
+  const bare = { ...typed, sections: typed.sections.map((s) => ({ ...s, rows: s.rows.filter((r) => r.test === "hematocrito") })) };
+  const next = applyDictation(bare, normalizeDictation({ results: [result({ test: "leucocitos", value: "7.000" })] }));
+  assert.deepEqual(rowsOf(next.content, "hematologia"), ["hematocrito 40", "leucocitos 7.000"]);
+  assert.deepEqual(next.computed, []);
+});
+
+test("a pet's dictated Hto estimates nothing; a typed Hb still gives the CHCM", () => {
+  const only = applyDictation(content(), normalizeDictation({ results: [result({ test: "hematocrito", value: "45" })] }), { pet: true });
+  assert.deepEqual(rowsOf(only.content, "hematologia"), ["hematocrito 45"]);
+  const both = applyDictation(
+    content(),
+    normalizeDictation({ results: [result({ test: "hematocrito", value: "45" }), result({ test: "hemoglobina", value: "15" })] }),
+    { pet: true },
+  );
+  assert.deepEqual(rowsOf(both.content, "hematologia"), ["hematocrito 45", "hemoglobina 15", "chcm 33,3"]);
+  const chcm = both.content.sections[0].rows.find((r) => r.test === "chcm");
+  assert.deepEqual(chcm.rules, [], "no reference for people on a pet's row");
 });
 
 test("applying again updates the same rows instead of adding new ones", () => {
