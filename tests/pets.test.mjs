@@ -87,7 +87,7 @@ before(async () => {
   const dir = new URL("../supabase/migrations/", import.meta.url);
   const files = (await readdir(dir)).filter((f) => f.endsWith(".sql") && !SKIP.some((name) => f.includes(name))).sort();
   const pets = files.findIndex((f) => f.endsWith("_pets.sql"));
-  assert.equal(pets, files.length - 1, "the pets migration is the newest");
+  assert.ok(pets >= 0, "the pets migration exists");
 
   // A person registered before Mascotas existed.
   for (const file of files.slice(0, pets)) await db.exec(await readFile(new URL(file, dir), "utf8"));
@@ -106,6 +106,8 @@ before(async () => {
   const after = await one("select kind, updated_at from public.patients where id = $1", [PERSON]);
   assert.equal(after.kind, "person", "everyone so far is a person");
   assert.deepEqual(after.updated_at, person.updated_at, "and was not touched otherwise");
+  // The migrations after it, so the tests run on today's schema.
+  for (const file of files.slice(pets + 1)) await db.exec(await readFile(new URL(file, dir), "utf8"));
 });
 
 after(() => db.close());

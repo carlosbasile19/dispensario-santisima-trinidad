@@ -12,6 +12,7 @@ import { DeliveryActions } from "@/components/lab/delivery-actions";
 import { ForgetParam } from "@/components/lab/forget-param";
 import { ReportEditor } from "@/components/lab/report-editor";
 import { ResultsTable } from "@/components/lab/results-table";
+import { ageFrom } from "@/lib/crm/age";
 import { formatDay, isUuid, localDay, param } from "@/lib/crm/clinic";
 import { getProfessionals } from "@/lib/crm/data";
 import { ownerDocument, ownerName, speciesLine, subjectName, subjectSex } from "@/lib/crm/pets";
@@ -158,7 +159,7 @@ async function Delivered({ report, viewer, justValidated = false }: { report: La
     ? `Hola, ${pet.owner_first_name.split(" ")[0]}. Te enviamos los resultados de laboratorio de ${report.patient.first_name} ${sample}. Si tienes dudas, consúltalos con su veterinario.`
     : `Hola, ${report.patient.first_name.split(" ")[0]}. Te enviamos tus resultados de laboratorio ${sample}. Si tienes dudas, consúltalos con tu médico.`;
 
-  const age = [formatAge(report.patient.birth_date, report.content.sampledDay), subjectSex(report.patient)].filter(Boolean).join(" · ") || "—";
+  const age = [formatAge(ageFrom(report.patient), report.content.sampledDay), subjectSex(report.patient)].filter(Boolean).join(" · ") || "—";
   const facts: [string, string][] = [
     ...(pet
       ? ([

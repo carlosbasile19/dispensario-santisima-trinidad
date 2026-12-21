@@ -11,6 +11,7 @@ import { Select } from "@/components/crm/select";
 import { inputClass } from "@/components/crm/styles";
 import { PetMark } from "@/components/crm/pet-mark";
 import { Avatar, Badge, RowsSkeleton } from "@/components/crm/ui";
+import { ageFrom } from "@/lib/crm/age";
 import { ownerDocument, ownerName, SPECIES_INFO, isSpecies, speciesLine, subjectName, subjectSex } from "@/lib/crm/pets";
 import { CATEGORY, FEATURED_PANELS, PANEL } from "@/lib/lab/catalog";
 import { documentOf, stampTime } from "@/lib/lab/format";
@@ -223,8 +224,8 @@ export function ReportEditor(props: EditorProps) {
   }), [props.number, props.revision, props.patient, props.signer, facts, content, savedAt]);
   const identity = (
     pet
-      ? [speciesLine(pet), formatAge(props.patient.birth_date, content.sampledDay), subjectSex(props.patient), `de ${ownerName(pet)}`, ownerDocument(pet)]
-      : [documentOf(props.patient), formatAge(props.patient.birth_date, content.sampledDay), subjectSex(props.patient)]
+      ? [speciesLine(pet), formatAge(ageFrom(props.patient), content.sampledDay), subjectSex(props.patient), `de ${ownerName(pet)}`, ownerDocument(pet)]
+      : [documentOf(props.patient), formatAge(ageFrom(props.patient), content.sampledDay), subjectSex(props.patient)]
   )
     .filter(Boolean)
     .join(" · ");

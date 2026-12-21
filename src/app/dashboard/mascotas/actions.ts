@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 
+import { readBirthOrAge } from "@/lib/crm/age";
 import { clinicToday, isIsoDate, isTime, isUuid, parseDocument } from "@/lib/crm/clinic";
 import { dbErrorMessage, type FormState } from "@/lib/crm/form-state";
 import { isSpecies } from "@/lib/crm/pets";
@@ -34,10 +35,9 @@ export async function savePet(_prev: FormState, formData: FormData): Promise<For
   const breed = text(formData, "breed", 60);
   if (species === "otro" && !breed) return { error: "Escribe qué animal es (por ejemplo, tortuga)." };
 
-  const birthDate = String(formData.get("birth_date") ?? "");
-  if (birthDate && (!isIsoDate(birthDate) || birthDate < "1900-01-01" || birthDate > (await clinicToday()))) {
-    return { error: "Revisa la fecha de nacimiento." };
-  }
+  // One of the two: the age prints on the lab report.
+  const born = readBirthOrAge(formData, await clinicToday());
+  if ("error" in born) return { error: born.error };
   const sex = formData.get("sex");
 
   const ownerFirst = text(formData, "owner_first_name", 80);
@@ -61,7 +61,7 @@ export async function savePet(_prev: FormState, formData: FormData): Promise<For
     last_name: ownerLast,
     species,
     breed,
-    birth_date: birthDate || null,
+    ...born,
     sex: sex === "F" || sex === "M" ? sex : null,
     owner_first_name: ownerFirst,
     owner_last_name: ownerLast,

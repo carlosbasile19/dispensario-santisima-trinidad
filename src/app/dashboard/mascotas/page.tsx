@@ -7,6 +7,7 @@ import { SearchForm } from "@/components/crm/search-form";
 import { Icon } from "@/components/crm/icons";
 import { PetMark } from "@/components/crm/pet-mark";
 import { Card, CardHeader, EmptyState, PageHeader, RowsSkeleton, Skeleton, td, th } from "@/components/crm/ui";
+import { ageFrom } from "@/lib/crm/age";
 import { clinicToday, formatDay, localDay, param } from "@/lib/crm/clinic";
 import { PAGE_SIZE, pageNumber } from "@/lib/crm/pagination";
 import { ownerDocument, ownerName, speciesLine } from "@/lib/crm/pets";
@@ -92,7 +93,7 @@ async function PetTable({ searchParams, viewer }: { searchParams: PageProps<"/da
                   <span className="min-w-0 flex-1 leading-tight">
                     <span className="block truncate font-medium">{p.first_name}</span>
                     <span className="mt-1 block truncate text-[13px] text-muted">
-                      {[speciesLine(p), p.birth_date && formatAge(p.birth_date, today), ownerName(p)].filter(Boolean).join(" · ")}
+                      {[speciesLine(p), formatAge(ageFrom(p), today), ownerName(p)].filter(Boolean).join(" · ")}
                     </span>
                   </span>
                   <Icon name="chevron-right" className="size-4 text-stone" />
@@ -121,7 +122,7 @@ async function PetTable({ searchParams, viewer }: { searchParams: PageProps<"/da
                     </Link>
                   </td>
                   <td className={td}>{speciesLine(p)}</td>
-                  <td className={`${td} whitespace-nowrap`}>{p.birth_date ? formatAge(p.birth_date, today) : "—"}</td>
+                  <td className={`${td} whitespace-nowrap`}>{formatAge(ageFrom(p), today) ?? "—"}</td>
                   <td className={td}>
                     <span className="block">{ownerName(p)}</span>
                     <span className="block font-mono text-[12px] text-muted">{ownerDocument(p) ?? "Sin cédula"}</span>

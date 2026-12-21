@@ -1,5 +1,6 @@
 "use client";
 
+import { BirthOrAge } from "@/components/crm/birth-or-age";
 import { ActionForm, Field, ModalActions, SubmitButton } from "@/components/crm/forms";
 import { Select } from "@/components/crm/select";
 import { inputClass } from "@/components/crm/styles";
@@ -15,6 +16,7 @@ type Patient = Pick<
   | "id_type"
   | "id_number"
   | "birth_date"
+  | "estimated_birth_date"
   | "sex"
   | "phone"
   | "email"
@@ -70,7 +72,7 @@ export function PatientForm({
   /** With thenBook: the time and professional to book with (a slot picked on a calendar). */
   time?: string;
   professionalId?: string;
-  /** Latest valid birth date. */
+  /** Latest valid birth date, and the day ages are counted on. */
   today: string;
   inModal?: boolean;
 }) {
@@ -98,7 +100,7 @@ export function PatientForm({
         </Field>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-[140px_1fr_1fr_140px]">
+      <div className="grid gap-4 sm:grid-cols-[140px_1fr]">
         <Field label="Documento">
           <Select
             name="id_type"
@@ -118,9 +120,10 @@ export function PatientForm({
             className={`${inputClass} font-mono`}
           />
         </Field>
-        <Field label="Fecha de nacimiento">
-          <input type="date" name="birth_date" min="1900-01-01" max={today} defaultValue={values?.birth_date ?? ""} className={inputClass} />
-        </Field>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-[1fr_1fr_140px]">
+        <BirthOrAge birthDate={values?.birth_date} estimatedBirthDate={values?.estimated_birth_date} today={today} />
         <Field label="Sexo">
           <Select name="sex" defaultValue={values?.sex ?? ""} options={SEX_OPTIONS} searchable={false} panelMinWidth={180} />
         </Field>
