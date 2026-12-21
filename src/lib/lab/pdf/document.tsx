@@ -40,6 +40,12 @@ const C = {
   white: "#ffffff",
 };
 
+// Results are set without kerning. Kerned, a digit before the thousands point
+// is pulled under it ("7.700" moves its 7 left by 0.137 em), and Chrome's PDF
+// viewer on Windows dropped that first digit: 7.700 showed as ".700" on the
+// clinic's computer. Unkerned figures also read better down a column.
+const FIGURES = { fontFeatureSettings: { kern: false } };
+
 const M = 40; // side margin
 const TOP = 58; // room for the running header on pages 2+
 const BOTTOM = 62; // room for the footer
@@ -120,11 +126,11 @@ const s = StyleSheet.create({
   cWide: { width: "65%", paddingRight: 4 },
   testLabel: { fontSize: 8.8, color: C.navy },
   testMethod: { fontSize: 6.6, color: C.stone, fontStyle: "italic", marginTop: 1.5 },
-  result: { fontSize: 9.6, fontWeight: 600, color: C.navy },
+  result: { fontSize: 9.6, fontWeight: 600, color: C.navy, ...FIGURES },
   resultAlert: { color: C.alert },
   textResult: { fontSize: 8.8, color: C.navy, lineHeight: 1.35 },
   unit: { fontSize: 7.6, color: C.muted },
-  ref: { fontSize: 7.4, color: C.ink, lineHeight: 1.3 },
+  ref: { fontSize: 7.4, color: C.ink, lineHeight: 1.3, ...FIGURES },
   pill: { marginLeft: 5, borderRadius: 6, backgroundColor: C.alertSoft, paddingHorizontal: 4.5, paddingVertical: 1.5, flexDirection: "row", alignItems: "center" },
   pillText: { fontSize: 6, fontWeight: 700, color: C.alert, letterSpacing: 0.6 },
   sectionNote: { marginTop: 8, borderRadius: 6, backgroundColor: C.cream, paddingVertical: 6, paddingHorizontal: 9 },
@@ -468,7 +474,8 @@ export function LabReportDocument({ report, assets, lock }: { report: PdfReport;
                 <Arrow flag={flag} color={C.alert} />
                 <Text style={[s.flaggedText, { marginLeft: 5 }]}>
                   <Text style={{ fontWeight: 600, color: C.navy }}>{row.label}</Text>
-                  {`  ${row.value}${row.unit ? ` ${row.unit}` : ""} · ${FLAG_INFO[flag].label.toLowerCase()}`}
+                  <Text style={FIGURES}>{`  ${row.value}${row.unit ? ` ${row.unit}` : ""}`}</Text>
+                  {` · ${FLAG_INFO[flag].label.toLowerCase()}`}
                 </Text>
               </View>
             ))}
