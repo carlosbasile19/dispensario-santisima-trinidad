@@ -962,7 +962,7 @@ function ValidateDialog({
               <Icon name="chat" className="mt-0.5 size-4 shrink-0" />
               <span>
                 {autoSend.will
-                  ? `Al validarlo, el PDF sale solo por WhatsApp al ${autoSend.phone}, protegido con la clave del paciente.`
+                  ? `Al validarlo, el PDF sale solo por WhatsApp al ${autoSend.phone} sin contraseña.`
                   : `Al validarlo no sale por WhatsApp. ${autoSend.reason}`}
               </span>
             </p>

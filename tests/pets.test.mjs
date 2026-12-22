@@ -254,7 +254,6 @@ test("WhatsApp greets the owner, and the doctor reads whose pet it is", async ()
 
 // The helpers of the lab's documents --------------------------------------------------------
 
-const { pdfKey } = await import("../src/lib/lab/pdf-key.ts");
 const { reportPet, speciesLine, subjectName, subjectSex, petLine } = await import("../src/lib/crm/pets.ts");
 const { addPanel, addTest, withPetReferences } = await import("../src/lib/lab/report.ts");
 const { applyFormulas } = await import("../src/lib/lab/formulas.ts");
@@ -263,16 +262,6 @@ const { tally } = await import("../src/lib/lab/report.ts");
 const { PANEL } = await import("../src/lib/lab/catalog.ts");
 
 const pet = reportPet({ kind: "pet", ...PET });
-
-test("a pet's PDF opens with its owner's cédula, never with the pet's birth date", () => {
-  assert.equal(pdfKey({ first_name: "Max", last_name: "Pérez", id_type: null, id_number: null, birth_date: "2025-03-10", sex: "M", pet }).password, "15123456");
-  assert.match(pdfKey({ id_type: null, id_number: null, birth_date: null, pet }).label, /del propietario/);
-  const noDocument = { ...pet, owner_id_type: null, owner_id_number: null };
-  assert.equal(pdfKey({ id_type: null, id_number: null, birth_date: "2025-03-10", pet: noDocument }), null);
-  // A person's key is as before.
-  assert.equal(pdfKey({ id_type: "V", id_number: "15123457", birth_date: null }).password, "15123457");
-  assert.equal(pdfKey({ id_type: null, id_number: null, birth_date: "2019-07-04" }).password, "04072019");
-});
 
 test("how the documents name a pet", () => {
   assert.equal(reportPet({ kind: "person", species: null }), null);

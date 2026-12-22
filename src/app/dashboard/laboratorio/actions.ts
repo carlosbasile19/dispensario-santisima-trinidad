@@ -94,7 +94,7 @@ export async function saveLabReport(id: string, raw: unknown, expected: string):
 /**
  * Saves the last changes and validates (signs) the report. Then, when the
  * administrators left it on and the patient accepted WhatsApp, its PDF goes
- * out to the patient's WhatsApp, locked with their key. That takes a few
+ * out to the patient's WhatsApp. That takes a few
  * seconds, so the page shows the delivery right away; a failed send leaves
  * the report validated, with the error on its page and the button to retry.
  */

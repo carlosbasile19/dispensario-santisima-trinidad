@@ -1,5 +1,5 @@
 // Run the app's TypeScript modules from maintenance scripts and Node tests.
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import ts from "typescript";
 
@@ -13,14 +13,15 @@ registerHooks({
     if (specifier === "next/cache") return nextResolve("next/cache.js", context);
     if (specifier.startsWith("@/")) return nextResolve(`${sourceRoot}${specifier.slice(2)}.ts`, context);
     if (context.parentURL?.startsWith(sourceRoot) && specifier.startsWith(".") && !/\.[a-z]+$/.test(specifier)) {
-      return nextResolve(new URL(`${specifier}.ts`, context.parentURL).href, context);
+      const file = new URL(`${specifier}.ts`, context.parentURL);
+      return nextResolve(existsSync(file) ? file.href : file.href + "x", context);
     }
     return nextResolve(specifier, context);
   },
   load(url, context, nextLoad) {
-    if (!url.startsWith(sourceRoot) || !url.endsWith(".ts")) return nextLoad(url, context);
+    if (!url.startsWith(sourceRoot) || !url.endsWith(".ts") && !url.endsWith(".tsx")) return nextLoad(url, context);
     const { outputText } = ts.transpileModule(readFileSync(new URL(url), "utf8"), {
-      compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
+      compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, jsx: ts.JsxEmit.ReactJSX },
       fileName: new URL(url).pathname,
     });
     return { format: "module", source: outputText, shortCircuit: true };

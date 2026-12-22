@@ -159,7 +159,7 @@ export function PetForm({
               panelMinWidth={220}
             />
           </Field>
-          <Field label="Cédula" hint="Es la clave del PDF de resultados que le llega por WhatsApp.">
+          <Field label="Cédula">
             <input
               name="owner_id_number"
               inputMode="numeric"

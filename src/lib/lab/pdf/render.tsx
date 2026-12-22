@@ -1,7 +1,6 @@
 // Renders a report's branded PDF to a Buffer. Fonts and the mark are files in
 // assets/lab-pdf (traced into the server functions by next.config.ts).
 
-import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -53,21 +52,15 @@ function setup(): PdfAssets {
   return ready;
 }
 
-/**
- * The PDF of a report. With `password`, it asks for that key before it
- * opens (the copy sent by WhatsApp); a random owner key, thrown away, keeps
- * anyone from lifting the protection.
- */
-export async function renderLabReportPdf(report: PdfReport, { password }: { password?: string } = {}): Promise<Buffer> {
+export async function renderLabReportPdf(report: PdfReport): Promise<Buffer> {
   const assets = setup();
-  const lock = password ? { userPassword: password, ownerPassword: randomBytes(24).toString("base64url") } : undefined;
   try {
-    return await renderToBuffer(<LabReportDocument report={report} assets={assets} lock={lock} />);
+    return await renderToBuffer(<LabReportDocument report={report} assets={assets} />);
   } catch (error) {
     // A signature image the renderer chokes on never holds the report back.
     if (!report.signature) throw error;
     console.error("lab PDF failed with the signature image, rendering without it", error);
-    return renderToBuffer(<LabReportDocument report={{ ...report, signature: null }} assets={assets} lock={lock} />);
+    return renderToBuffer(<LabReportDocument report={{ ...report, signature: null }} assets={assets} />);
   }
 }
 

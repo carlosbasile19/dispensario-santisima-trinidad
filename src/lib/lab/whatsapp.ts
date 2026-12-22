@@ -9,19 +9,16 @@ import { sendTemplate, ZernioError } from "@/lib/whatsapp/zernio";
 import { pdfFileName } from "./config";
 import { getLabReport, type LabReport } from "./data";
 import { stampDay } from "./format";
-import { pdfKey } from "./pdf-key";
 import { reportNumber } from "./report";
 import { signatureFor } from "./signature";
 import type { AutoSend } from "./types";
 
 // Sending a validated report from the clinic's WhatsApp number: on its own
 // when the report is validated (whatsapp_settings.send_lab_results), or by
-// hand from the report. The PDF is locked with a key the patient knows
-// (pdf-key.ts) and uploaded to the private bucket lab-reports. Meta
+// hand from the report. The PDF is uploaded to the private bucket lab-reports. Meta
 // downloads it once from a signed link that expires in a few hours, and the
 // daily job deletes the copy after two days. The message itself carries no
-// result: only the first name, the day of the sample, which key opens the
-// PDF and who validated it. The webhook then marks the delivery as delivered,
+// result: only the first name, the day of the sample, and who validated it. The webhook then marks the delivery as delivered,
 // read or failed.
 
 const BUCKET = "lab-reports";
@@ -30,7 +27,7 @@ const LINK_SECONDS = 6 * 60 * 60;
 type Admin = NonNullable<ReturnType<typeof createAdminClient>>;
 
 export type WhatsAppReadiness =
-  | { ready: true; phone: string; keyLabel: string }
+  | { ready: true; phone: string }
   | { ready: false; reason: string; fixable?: "patient" | "settings" };
 
 /**
@@ -47,9 +44,6 @@ async function clinicWhatsApp(admin: Admin, reportId: string) {
     .maybeSingle();
   return { clinicId: report.clinic_id, settings };
 }
-
-/** The record the PDF's key and the phone come from: today's, else the copy made at validation. */
-const keyOf = (report: LabReport) => pdfKey(report.livePatient ?? report.patient);
 
 /**
  * Whether this report can go out from the clinic's number, and if not why
@@ -93,17 +87,7 @@ export async function whatsAppReadiness(
       fixable: "patient",
     };
   }
-  const key = keyOf(report);
-  if (!key) {
-    return {
-      ready: false,
-      reason: pet
-        ? "Falta la cédula del propietario, que es la clave para abrir el PDF. Regístrala en la ficha de la mascota."
-        : "Falta la cédula o la fecha de nacimiento del paciente, que es la clave para abrir el PDF. Regístrala en su ficha.",
-      fixable: "patient",
-    };
-  }
-  return { ready: true, phone: patient.phone_e164, keyLabel: key.label };
+  return { ready: true, phone: patient.phone_e164 };
 }
 
 /** What happens on WhatsApp when this draft is validated, for the validation dialog. */
@@ -118,34 +102,25 @@ export async function automaticSend(report: LabReport): Promise<AutoSend> {
   return readiness.ready ? { will: true, phone: readiness.phone } : { will: false, reason: readiness.reason };
 }
 
-/**
- * The PDF of a report: as members download it, or locked with `password`
- * for WhatsApp. A validated report carries the signer's signature image,
- * except the WhatsApp copy: that one says the signed report is picked up at
- * the clinic.
- */
-export async function reportPdf(report: LabReport, { password }: { password?: string } = {}) {
-  const unsigned = Boolean(password);
+/** WhatsApp copies omit the signature image and direct patients to pick up the signed report. */
+export async function reportPdf(report: LabReport, { whatsapp = false } = {}) {
   const [{ renderLabReportPdf }, signature] = await Promise.all([
     import("./pdf/render"),
-    report.status === "final" && !unsigned ? signatureFor(report, createAdminClient()) : null,
+    report.status === "final" && !whatsapp ? signatureFor(report, createAdminClient()) : null,
   ]);
-  return renderLabReportPdf(
-    {
-      number: report.number,
-      revision: report.revision,
-      status: report.status,
-      patient: report.patient,
-      facts: report.facts,
-      content: report.content,
-      signer: report.signer,
-      finalizedAt: report.finalizedAt,
-      generatedAt: new Date().toISOString(),
-      signature,
-      unsigned,
-    },
-    { password },
-  );
+  return renderLabReportPdf({
+    number: report.number,
+    revision: report.revision,
+    status: report.status,
+    patient: report.patient,
+    facts: report.facts,
+    content: report.content,
+    signer: report.signer,
+    finalizedAt: report.finalizedAt,
+    generatedAt: new Date().toISOString(),
+    signature,
+    unsigned: whatsapp,
+  });
 }
 
 /**
@@ -175,7 +150,7 @@ export async function reportPreviewPdf(report: LabReport, { whatsapp }: { whatsa
 
 type SendResult = { ok: true; message: string } | { ok: false; error: string };
 
-/** Locks the PDF, uploads it, sends the template and logs the delivery. */
+/** Uploads the PDF, sends the template and logs the delivery. */
 async function deliver(
   report: LabReport,
   phone: string,
@@ -183,9 +158,8 @@ async function deliver(
   { automatic, by }: { automatic: boolean; by: string | null },
 ): Promise<SendResult> {
   const config = zernioConfig();
-  const key = keyOf(report);
   const { settings } = await clinicWhatsApp(admin, report.id);
-  if (!config || !settings?.zernio_account_id || !report.signer || !key) return { ok: false, error: "WhatsApp no está configurado en el servidor." };
+  if (!config || !settings?.zernio_account_id || !report.signer) return { ok: false, error: "WhatsApp no está configurado en el servidor." };
 
   const { data: delivery, error: logError } = await admin
     .from("lab_report_deliveries")
@@ -203,7 +177,7 @@ async function deliver(
   };
 
   try {
-    const pdf = await reportPdf(report, { password: key.password });
+    const pdf = await reportPdf(report, { whatsapp: true });
     const path = `whatsapp/${stampDay(new Date().toISOString())}/${randomUUID()}.pdf`;
     // cacheControl 0: Meta takes this copy once; nothing should keep it.
     const upload = await admin.storage.from(BUCKET).upload(path, pdf, { contentType: "application/pdf", upsert: false, cacheControl: "0" });
@@ -221,7 +195,6 @@ async function deliver(
         // A pet's results go to its owner, who is the one greeted.
         firstName: (report.livePatient ?? report.patient).pet?.owner_first_name ?? report.patient.first_name,
         sampledDay: report.content.sampledDay,
-        keyHint: key.hint,
         signer: report.signer.name,
       }),
       document: { link: signed.signedUrl, filename: pdfFileName(reportNumber(report.number)) },
