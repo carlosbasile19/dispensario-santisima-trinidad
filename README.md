@@ -178,10 +178,10 @@ Each professional (a member with the `doctor` or `director` role) can have one b
   - Download the PDF.
   - Send it by WhatsApp. The clinic's number sends the template `resultados_laboratorio_clave` with the PDF as its document header.
     - **On its own when the report is validated.** `validateLabReport` calls `sendOnValidation` (`lib/lab/whatsapp.ts`) right after `finalize_lab_report`. It sends only if the "Resultados de laboratorio al validar" switch is on (`whatsapp_settings.send_lab_results`), everything below is in place, and this revision has not gone out by WhatsApp yet. A failed send leaves the report validated, with the error on its page and a button to retry. The validation dialog says beforehand whether it will go out, and to which number. A corrected revision goes out again when it is validated.
-    - It needs the number connected, the template approved, the patient's WhatsApp consent and a key for the PDF.
-    - **The PDF is locked** (AES-128, `lib/lab/pdf-key.ts`) with something the patient knows and a wrong recipient does not. That is the cédula (its digits), else the passport (in capitals), else the birth date as DDMMAAAA. A patient with none of them cannot get it by WhatsApp. The message says which key it is ("la clave es tu número de cédula, solo los números"), never the key itself. Members download, print and share the unlocked PDF.
+    - It needs the number connected, the template approved, a reachable mobile number and the patient's WhatsApp consent.
+    - Anyone with the PDF can open it without a password. WhatsApp copies omit the signature image.
     - The PDF is uploaded to the private bucket `lab-reports`, and Meta downloads it from a link signed for six hours. The daily WhatsApp job deletes those copies after two days.
-    - The message carries no result and no ID number: the first name, the day of the sample, which key opens the PDF and who validated it.
+    - The message carries no result and no ID number: the first name, the day of the sample, a PDF viewer suggestion and who validated it.
     - **Tracking.** The webhook's statuses land on the delivery (`whatsapp_record_status`, by wamid): sent, delivered, read, or failed later on with Meta's code, shown in Spanish (`failureLabel`). The report page, the patient's page and the list show how far it got. The daily job marks a send cut off mid-way as interrupted.
     - Otherwise the member's phone shares the PDF straight to WhatsApp (Web Share), or a computer opens the patient's chat to attach the downloaded file.
   - Every print, download, share and send is logged in `lab_report_deliveries`, and the list shows what was delivered.

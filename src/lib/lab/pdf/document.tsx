@@ -192,26 +192,6 @@ export type PdfReport = {
 
 export type PdfAssets = { markWhite: Buffer; markNavy: Buffer };
 
-/** A copy that asks for a key before it opens (the one sent by WhatsApp). */
-export type PdfLock = { userPassword: string; ownerPassword: string };
-
-// AES-128 (PDF 1.7), which every phone's PDF viewer opens. The patient's key
-// opens it to read, print and copy; nothing else needs the owner's key.
-const lockProps = (lock: PdfLock) => ({
-  pdfVersion: "1.7" as const,
-  userPassword: lock.userPassword,
-  ownerPassword: lock.ownerPassword,
-  permissions: {
-    printing: "highResolution" as const,
-    copying: true,
-    contentAccessibility: true,
-    modifying: false,
-    annotating: false,
-    fillingForms: false,
-    documentAssembly: false,
-  },
-});
-
 function Arrow({ flag, color }: { flag: Flag; color: string }) {
   if (flag === "A") {
     return (
@@ -346,7 +326,7 @@ function Cell({ label, value }: { label: string; value: string }) {
   );
 }
 
-export function LabReportDocument({ report, assets, lock }: { report: PdfReport; assets: PdfAssets; lock?: PdfLock }) {
+export function LabReportDocument({ report, assets }: { report: PdfReport; assets: PdfAssets }) {
   const { patient, facts, content, signer } = report;
   const number = reportNumber(report.number);
   const pet = patient.pet ?? null;
@@ -367,7 +347,6 @@ export function LabReportDocument({ report, assets, lock }: { report: PdfReport;
       creator={LAB_INFO.legalName}
       producer={LAB_INFO.legalName}
       language="es-VE"
-      {...(lock ? lockProps(lock) : {})}
     >
       <Page size="LETTER" style={s.page} wrap>
         {/* Pages 2+: who and which report, so a loose page is never anonymous. */}

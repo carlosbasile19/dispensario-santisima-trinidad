@@ -212,7 +212,7 @@ async function Delivered({ report, viewer, justValidated = false }: { report: La
             <p className="font-serif text-[22px] leading-tight">Informe validado y firmado</p>
             <p className="mt-1 text-sm text-muted">
               {onWhatsApp
-                ? `El PDF salió por WhatsApp${onWhatsApp.to_phone ? ` al ${onWhatsApp.to_phone}` : ""}, protegido con la clave ${pet ? "del propietario" : "del paciente"}. También puedes imprimir la boleta.`
+                ? `El PDF salió por WhatsApp${onWhatsApp.to_phone ? ` al ${onWhatsApp.to_phone}` : ""}. También puedes imprimir la boleta.`
                 : "Ya puedes entregarlo: imprime la boleta, descarga el PDF o envíalo por WhatsApp."}
             </p>
           </div>

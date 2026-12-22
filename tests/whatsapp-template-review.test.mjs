@@ -22,10 +22,11 @@ test("lab review retains a PDF header and four parameters matching real delivery
   const body = components.find((component) => component.type === "body");
   assert.deepEqual([...body.text.matchAll(/\{\{(\d+)\}\}/g)].map((match) => match[1]), ["1", "2", "3", "4"]);
   assert.equal(body.example.body_text[0].length, 4);
-  const params = labResultsParams({ firstName: "Ana María", sampledDay: "2026-11-11", keyHint: "tu número de cédula, solo los números", signer: "Lcdo. Ejemplo" });
+  const params = labResultsParams({ firstName: "Ana María", sampledDay: "2026-11-11", signer: "Lcdo. Ejemplo" });
   assert.equal(params.length, 4);
   assert.equal(params[0], "Ana");
-  assert.equal(params[2], "tu número de cédula, solo los números");
+  assert.equal(params[2], "el visor de PDF de tu teléfono");
+  assert.equal(body.example.body_text[0][2], params[2]);
 });
 
 test("resubmission patches the exact language with lowercase components and preserves Meta's response", async (t) => {

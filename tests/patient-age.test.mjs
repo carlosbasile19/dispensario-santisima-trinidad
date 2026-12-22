@@ -167,7 +167,6 @@ test("Reportes counts a patient who gave an age in their age band", async () => 
 
 const { ageFields, ageFrom, birthDateFromAge, readBirthOrAge, yearsLabel } = await import("../src/lib/crm/age.ts");
 const { formatAge, patientFacts } = await import("../src/lib/lab/reference.ts");
-const { pdfKey } = await import("../src/lib/lab/pdf-key.ts");
 
 const form = (fields) => {
   const data = new FormData();
@@ -254,9 +253,4 @@ test("the informe prints the age from either, and the reference intervals use it
   // Records from before Edad.
   assert.deepEqual(patientFacts({ sex: "F", birth_date: "1990-01-01" }, "2026-12-21"), { sex: "F", age: 36 });
   assert.deepEqual(patientFacts({ sex: "F", birth_date: null }, "2026-12-21"), { sex: "F", age: null });
-});
-
-test("an age is never the PDF's key", () => {
-  assert.equal(pdfKey({ id_type: null, id_number: null, birth_date: null, estimated_birth_date: "1981-12-21" }), null);
-  assert.equal(pdfKey({ id_type: null, id_number: null, birth_date: "2019-07-04", estimated_birth_date: null }).password, "04072019");
 });

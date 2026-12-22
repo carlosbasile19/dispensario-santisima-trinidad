@@ -91,12 +91,11 @@ export const TEMPLATES: Record<TemplateKind, TemplateDefinition> = {
       "¿Nos confirmas que asistirás?",
     ),
   },
-  // Replaces "resultados_laboratorio" (never approved): the PDF now travels
-  // locked, so the message has to say which key opens it.
+  // Keep the existing template name and four parameters for connected clinics.
   lab_results: {
     name: "resultados_laboratorio_clave",
     label: "Resultados de laboratorio",
-    description: "Lleva el PDF del informe validado, protegido con una clave que el paciente conoce. Sale al validar el informe, o a mano desde Laboratorio.",
+    description: "Lleva el PDF del informe validado. Sale al validar el informe, o a mano desde Laboratorio.",
     document: true,
     buttons: false,
     body: lines(
@@ -219,22 +218,20 @@ export function templateComponents(kind: TemplateKind, { samplePdfUrl }: { sampl
   ];
 }
 
-const LAB_EXAMPLE = ["Ana", "martes, 18 de noviembre", "tu número de cédula, solo los números", "el Lcdo. Heriberto M. Arteaga R."];
+const PDF_VIEWER = "el visor de PDF de tu teléfono";
+const LAB_EXAMPLE = ["Ana", "martes, 18 de noviembre", PDF_VIEWER, "el Lcdo. Heriberto M. Arteaga R."];
 
 /**
- * {{1}} first name, {{2}} day of the sample, {{3}} which key opens the PDF
- * ("tu número de cédula, solo los números": never the key itself), {{4}}
+ * {{1}} first name, {{2}} day of the sample, {{3}} PDF viewer, {{4}}
  * the bioanalyst who validated the report.
  */
 export function labResultsParams({
   firstName,
   sampledDay,
-  keyHint,
   signer,
 }: {
   firstName: string;
   sampledDay: string;
-  keyHint: string;
   signer: string;
 }) {
   const name = signer.trim();
@@ -242,7 +239,7 @@ export function labResultsParams({
   return [
     clean(firstName.split(" ")[0] || firstName, 40) || "paciente",
     clean(formatDay(sampledDay, "long")),
-    clean(keyHint, 120),
+    PDF_VIEWER,
     clean(`${article} ${name}`, 80),
   ];
 }
