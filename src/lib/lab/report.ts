@@ -2,8 +2,9 @@
 // the server action runs parseContent on whatever the browser sends, so the
 // database only ever stores well-formed sections.
 
-import { CATEGORIES, CATEGORY, PANEL, TESTS, categoryOrder, panelTests } from "./catalog";
+import { CATEGORIES, CATEGORY, DIFFERENTIAL_TESTS, PANEL, TESTS, categoryOrder, panelTests } from "./catalog";
 import { FORMULAS, HUMAN_ESTIMATES, applyFormulas } from "./formulas";
+import { parseResult } from "./numbers";
 import { checkable, flagFor, type PatientFacts } from "./reference";
 import {
   PATIENT_TYPES,
@@ -19,6 +20,29 @@ import {
   type ResultKind,
   type TestDef,
 } from "./types";
+
+/** Only relative leukocyte counts contribute, never hematocrit or absolute counts. */
+export function differentialTotal(section: ReportSection) {
+  if (section.category !== "hematologia") return null;
+  const rows = section.rows.filter((row) => row.test && DIFFERENTIAL_TESTS.includes(row.test));
+  if (!rows.length) return null;
+
+  let total = 0;
+  const missing: string[] = [];
+  const invalid: string[] = [];
+  for (const row of rows) {
+    const raw = row.value.trim();
+    const value = parseResult(raw);
+    if (!raw) missing.push(row.label);
+    else if (row.unit !== "%" || /^[<>≤≥]/.test(raw) || value === null || value < 0 || value > 100) invalid.push(row.label);
+    else total += value;
+  }
+  // Discard floating-point noise without accepting a half-point discrepancy.
+  total = Number(total.toFixed(10));
+  const started = missing.length !== rows.length;
+  const complete = !missing.length && !invalid.length && total === 100;
+  return { total, missing, invalid, started, complete };
+}
 
 export const PATIENT_TYPE_LABEL: Record<PatientType, string> = {
   contado: "Contado",

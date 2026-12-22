@@ -27,7 +27,7 @@ import { Dialog } from "./dialog";
 import type { DictationStatus } from "./dictation/dictation-dialog";
 import { VoiceOrb } from "./dictation/voice-orb";
 import { DesktopReportPreview, ReportPreview } from "./report-preview";
-import { FlagBadge, SectionEditor } from "./section-editor";
+import { DifferentialNotice, FlagBadge, SectionEditor } from "./section-editor";
 
 const CatalogPicker = lazy(() => import("./catalog-picker").then((module) => ({ default: module.CatalogPicker })));
 const DictationDialog = lazy(() => import("./dictation/dictation-dialog").then((module) => ({ default: module.DictationDialog })));
@@ -866,31 +866,36 @@ function ValidateDialog({
       tone="teal"
       size={view === "pdf" ? "xl" : "lg"}
       footer={
-        <>
-          {error && (
-            <p role="alert" className="min-w-0 flex-1 text-sm text-[#b03a36]">
-              {error}
-            </p>
-          )}
-          <button type="button" onClick={close} className="h-10 rounded-lg border border-outline bg-white px-4 text-sm font-medium text-navy hover:border-navy">
-            Seguir editando
-          </button>
-          <button
-            type="button"
-            disabled={pending || !signer || !counts.results}
-            onClick={() =>
-              start(async () => {
-                const problem = await onConfirm();
-                setError(problem);
-                if (!problem) close();
-              })
-            }
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-navy px-4 text-sm font-medium text-white hover:bg-teal disabled:opacity-60"
-          >
-            <Icon name="shield" className="size-4" />
-            {pending ? (autoSend.will ? "Validando y enviando…" : "Validando…") : "Validar y firmar"}
-          </button>
-        </>
+        <div className="flex w-full flex-col gap-3">
+          {content.sections.map((section) => (
+            <DifferentialNotice key={section.id} section={section} review />
+          ))}
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
+            {error && (
+              <p role="alert" className="min-w-0 flex-1 text-sm text-[#b03a36]">
+                {error}
+              </p>
+            )}
+            <button type="button" onClick={close} className="h-10 rounded-lg border border-outline bg-white px-4 text-sm font-medium text-navy hover:border-navy">
+              Seguir editando
+            </button>
+            <button
+              type="button"
+              disabled={pending || !signer || !counts.results}
+              onClick={() =>
+                start(async () => {
+                  const problem = await onConfirm();
+                  setError(problem);
+                  if (!problem) close();
+                })
+              }
+              className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-navy px-4 text-sm font-medium text-white hover:bg-teal disabled:opacity-60"
+            >
+              <Icon name="shield" className="size-4" />
+              {pending ? (autoSend.will ? "Validando y enviando…" : "Validando…") : "Validar y firmar"}
+            </button>
+          </div>
+        </div>
       }
     >
       {view === "pdf" ? (

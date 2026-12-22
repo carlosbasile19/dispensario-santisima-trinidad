@@ -4,11 +4,11 @@ import { useState } from "react";
 
 import { Icon } from "@/components/crm/icons";
 import { inputClass } from "@/components/crm/styles";
-import { CATEGORY, DIFFERENTIAL_TESTS, TESTS } from "@/lib/lab/catalog";
+import { CATEGORY, TESTS } from "@/lib/lab/catalog";
 import { FORMULAS, estimateHemoglobin } from "@/lib/lab/formulas";
 import { formatNumber, parseResult } from "@/lib/lab/numbers";
 import { FLAG_INFO, autoFlag, checkable, flagFor, referenceLines, type PatientFacts } from "@/lib/lab/reference";
-import { customRow, groupRows, rowFromTest } from "@/lib/lab/report";
+import { customRow, differentialTotal, groupRows, rowFromTest } from "@/lib/lab/report";
 import type { Flag, FlagOverride, ReportRow, ReportSection, ResultKind } from "@/lib/lab/types";
 import { PopoverMenu } from "./popover-menu";
 import { ResultInput } from "./result-input";
@@ -34,6 +34,36 @@ export function FlagBadge({ flag, manual = false }: { flag: Flag | "N" | null; m
       {text}
       {manual && <span className="font-normal opacity-70">· manual</span>}
     </span>
+  );
+}
+
+const percent = new Intl.NumberFormat("es-VE", { maximumFractionDigits: 10 });
+
+export function DifferentialNotice({ section, review = false }: { section: ReportSection; review?: boolean }) {
+  const result = differentialTotal(section);
+  if (!result || (review && (!result.started || result.complete))) return null;
+  const { total, missing, invalid, started, complete } = result;
+  const warning = started && !complete;
+  return (
+    <div
+      role="status"
+      aria-atomic="true"
+      className={`flex items-start gap-2 border-l-4 px-4 py-3 text-sm ${warning
+        ? "border-coral bg-coral/10 text-[#952b28]"
+        : complete ? "border-teal bg-mint/25 text-[#135c62]" : "border-line bg-cream text-muted"}`}
+    >
+      <Icon name={warning ? "alert" : complete ? "check" : "flask"} className="mt-0.5 size-5 shrink-0" />
+      <div>
+        <strong>Contaje diferencial · {started ? percent.format(total) : "—"} % de 100 %</strong>
+        {warning && (
+          <p>
+            Revisa los porcentajes antes de firmar.
+            {invalid.length > 0 && ` Se excluyeron valores no válidos de ${invalid.join(", ")}.`}
+            {missing.length > 0 && ` Sin resultado: ${missing.join(", ")}.`}
+          </p>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -69,12 +99,6 @@ export function SectionEditor({
     onChange({ ...section, rows: section.rows.map((row) => (row.id === id ? { ...row, ...patch } : row)) });
   const removeRow = (id: string) => onChange({ ...section, rows: section.rows.filter((row) => row.id !== id) });
   const addCustom = () => onChange({ ...section, rows: [...section.rows, { ...customRow(), group: section.rows.at(-1)?.group ?? "" }] });
-
-  // The leukocyte formula should add up to 100 %, as the clinic's sheet checked.
-  const differential = section.rows.filter((r) => r.test && (DIFFERENTIAL_TESTS as readonly string[]).includes(r.test));
-  const typed = differential.map((r) => parseResult(r.value)).filter((v): v is number => v !== null);
-  const sum = typed.reduce((a, b) => a + b, 0);
-  const differentialOff = differential.length >= 3 && typed.length === differential.length && Math.abs(sum - 100) > 0.5;
 
   return (
     <section id={`section-${section.id}`} className="scroll-mt-24 rounded-xl border border-line bg-white">
@@ -141,12 +165,7 @@ export function SectionEditor({
         </div>
       ))}
 
-      {differentialOff && (
-        <p className="flex items-center gap-2 border-t border-line bg-[#fff8e6] px-5 py-2.5 text-[13px] text-[#7a5300]">
-          <Icon name="alert" className="size-4 shrink-0" />
-          La fórmula leucocitaria suma {formatNumber(sum)} %. Revisa los porcentajes.
-        </p>
-      )}
+      <DifferentialNotice section={section} />
 
       {section.rows.length === 0 && <p className="px-5 py-6 text-center text-sm text-muted">Esta sección no tiene pruebas todavía.</p>}
 

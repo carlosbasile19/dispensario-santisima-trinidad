@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 const { applyFormulas } = await import("../src/lib/lab/formulas.ts");
-const { addPanel, addTest } = await import("../src/lib/lab/report.ts");
+const { addPanel, addTest, differentialTotal } = await import("../src/lib/lab/report.ts");
 const { PANEL } = await import("../src/lib/lab/catalog.ts");
 
 // Typing over a computed row unlocks it, as the editor's "Editar" and dictation do.
@@ -89,4 +89,30 @@ test("LDL is left empty when triglycerides pass 400 (Friedewald does not apply)"
   const out = fill("perfil_lipidico", { colesterol_total: "300", hdl: "40", trigliceridos: "450" });
   assert.equal(out.ldl, "");
   assert.equal(out.vldl, "90,0");
+});
+
+test("Differential totals exclude hematocrit and leukocyte counts and include optional basophils", () => {
+  const panel = addPanel([], PANEL.hematologia_vsg);
+  const values = { hematocrito: "42", leucocitos: "9.700", segmentados: "60,1", linfocitos: "30.2", eosinofilos: "4,7", monocitos: "5" };
+  assert.equal(differentialTotal(type(panel, values)[0]).complete, true);
+  const extended = addTest(panel, "basofilos");
+  const check = (basofilos) => differentialTotal(type(extended, { ...values, monocitos: "4", basofilos })[0]);
+  assert.equal(check("1").complete, true);
+  for (const value of ["0,9", "1,1"]) assert.equal(check(value).complete, false);
+  assert.equal(check("0,9").total, 99.9);
+  assert.equal(check("1,1").total, 100.1);
+});
+
+test("Differential distinguishes an untouched panel, missing results, invalid values and explicit zero", () => {
+  assert.equal(differentialTotal(addPanel([], PANEL.hb_hto)[0]), null);
+  const panel = addPanel([], PANEL.formula_blanca);
+  assert.equal(differentialTotal(panel[0]).started, false);
+  const check = (monocitos) => differentialTotal(type(panel, { segmentados: "65", linfocitos: "35", eosinofilos: "0", monocitos })[0]);
+  assert.deepEqual(check("").missing, ["Monocitos"]);
+  assert.equal(check("").complete, false);
+  assert.equal(check("0").complete, true);
+  for (const value of ["< 1", "texto", "-1", "101"]) {
+    assert.deepEqual(check(value).invalid, ["Monocitos"]);
+    assert.equal(check(value).complete, false);
+  }
 });
