@@ -317,7 +317,8 @@ function Group({ group, facts }: { group: { title: string; rows: ReportRow[]; pa
 const isPair = (row: ReportRow, facts: PatientFacts) =>
   row.kind !== "number" && !row.unit && !row.note && referenceLines(row, facts).length === 0 && row.value.length <= 30;
 
-function Cell({ label, value }: { label: string; value: string }) {
+function Cell({ label, value }: { label: string; value: string | null }) {
+  if (!value?.trim()) return null;
   return (
     <View style={s.cell}>
       <Text style={s.label}>{label}</Text>
@@ -337,6 +338,7 @@ export function LabReportDocument({ report, assets }: { report: PdfReport; asset
   const sections = printedSections(content.sections);
   const { results, flagged, within } = tally(sections, facts);
   const age = formatAge(ageFrom(patient), content.sampledDay);
+  const signerIds = [signer?.id_number, signer?.registry, signer?.college].filter((id) => id?.trim()).join(" · ");
   const issued = report.finalizedAt ?? report.generatedAt;
 
   return (
@@ -411,22 +413,22 @@ export function LabReportDocument({ report, assets }: { report: PdfReport; asset
             {pet ? (
               <>
                 <Cell label="Especie" value={speciesLine(pet, { formal: true })} />
-                <Cell label="Edad" value={age ?? "—"} />
-                <Cell label="Sexo" value={subjectSex(patient) ?? "—"} />
+                <Cell label="Edad" value={age} />
+                <Cell label="Sexo" value={subjectSex(patient)} />
                 <Cell label="Propietario" value={ownerName(pet)} />
-                <Cell label="Cédula del propietario" value={ownerDocument(pet) ?? "—"} />
+                <Cell label="Cédula del propietario" value={ownerDocument(pet)} />
               </>
             ) : (
               <>
-                <Cell label="Documento" value={documentOf(patient) ?? "Sin documento"} />
-                <Cell label="Edad" value={age ?? "—"} />
-                <Cell label="Sexo" value={subjectSex(patient) ?? "—"} />
+                <Cell label="Documento" value={documentOf(patient)} />
+                <Cell label="Edad" value={age} />
+                <Cell label="Sexo" value={subjectSex(patient)} />
               </>
             )}
             <Cell label="Tipo de paciente" value={PATIENT_TYPE_LABEL[content.patientType]} />
             <Cell label="Fecha de la muestra" value={dayLong(content.sampledDay)} />
             <Cell label="Hora de la muestra" value={clockTime(content.sampledTime)} />
-            <Cell label="Médico solicitante" value={content.requestedBy || "—"} />
+            <Cell label="Médico solicitante" value={content.requestedBy} />
             <Cell label="Informe" value={`Nº ${number}${report.revision > 1 ? ` · rev. ${report.revision}` : ""}`} />
           </View>
         </View>
@@ -468,7 +470,7 @@ export function LabReportDocument({ report, assets }: { report: PdfReport; asset
             ...group,
             pairs: group.rows.length > 1 && group.rows.every((row) => isPair(row, facts)),
           }));
-          const hasTable = groups.some((group) => !group.pairs && group.rows.some((row) => !isSentence(row, facts)));
+          const tableRows = groups.flatMap((group) => group.pairs ? [] : group.rows.filter((row) => !isSentence(row, facts)));
           // The heading travels with the first rows, so a section never starts at the foot of a page.
           const [first, ...rest] = groups;
           const leadCount = first.pairs ? 4 : 3;
@@ -486,13 +488,13 @@ export function LabReportDocument({ report, assets }: { report: PdfReport; asset
                     {section.rows.length} {section.rows.length === 1 ? "resultado" : "resultados"}
                   </Text>
                 </View>
-                {hasTable ? (
+                {tableRows.length ? (
                   <View style={s.columns}>
                     <Text style={[s.colLabel, s.cTest]}>Prueba</Text>
                     <Text style={[s.colLabel, s.cResult]}>Resultado</Text>
-                    <Text style={[s.colLabel, s.cUnit]}>Unidad</Text>
-                    <Text style={[s.colLabel, s.cRef]}>Valor de referencia</Text>
-                    <Text style={[s.colLabel, s.cBar, { textAlign: "right" }]}>Rango</Text>
+                    <Text style={[s.colLabel, s.cUnit]}>{tableRows.some((row) => row.unit.trim()) ? "Unidad" : null}</Text>
+                    <Text style={[s.colLabel, s.cRef]}>{tableRows.some((row) => referenceLines(row, facts).length) ? "Valor de referencia" : null}</Text>
+                    <Text style={[s.colLabel, s.cBar, { textAlign: "right" }]}>{tableRows.some((row) => rangeBar(row, facts)) ? "Rango" : null}</Text>
                   </View>
                 ) : null}
                 <Group group={lead} facts={facts} />
@@ -532,8 +534,8 @@ export function LabReportDocument({ report, assets }: { report: PdfReport; asset
                 </View>
               )}
               <Text style={s.signMeta}>
-                {draft ? `Copia generada el ${stampLong(report.generatedAt)}` : `El ${report.finalizedAt ? stampLong(report.finalizedAt) : "—"}`}
-                {"\n"}Informe Nº {number}
+                {draft ? `Copia generada el ${stampLong(report.generatedAt)}\n` : report.finalizedAt ? `El ${stampLong(report.finalizedAt)}\n` : null}
+                Informe Nº {number}
                 {report.revision > 1 ? ` · revisión ${report.revision}: reemplaza las versiones anteriores de este informe.` : ""}
               </Text>
             </View>
@@ -550,8 +552,8 @@ export function LabReportDocument({ report, assets }: { report: PdfReport; asset
                 ) : null}
                 <View style={s.signLine} />
                 <Text style={s.signName}>{signer.name}</Text>
-                <Text style={s.signTitle}>{signer.title}</Text>
-                <Text style={s.signIds}>{[signer.id_number, signer.registry, signer.college].filter(Boolean).join(" · ")}</Text>
+                {signer.title?.trim() ? <Text style={s.signTitle}>{signer.title}</Text> : null}
+                {signerIds ? <Text style={s.signIds}>{signerIds}</Text> : null}
               </View>
             ) : null}
           </View>

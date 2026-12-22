@@ -23,3 +23,46 @@ test("WhatsApp and clinic PDFs are unencrypted even when the patient has an ID a
     assert.equal(pdf.includes("/Encrypt"), false);
   }
 });
+
+test("PDF omits blank fields and empty columns while preserving zero and populated fields", async () => {
+  const { pdf } = await import("@react-pdf/renderer");
+  const { LabReportDocument } = await import("../src/lib/lab/pdf/document.tsx");
+  const { customRow, newSection } = await import("../src/lib/lab/report.ts");
+  const result = { ...customRow("Recuento"), kind: "number", value: "0" };
+  const section = { ...newSection("hematologia"), rows: [result, { ...customRow("Vacío"), value: "  ", unit: "%" }] };
+  const report = {
+    number: 1, revision: 1, status: "final", generatedAt: "2026-12-22T12:00:00Z",
+    patient: { first_name: "Ana", last_name: "Ejemplo" },
+    facts: { age: null, sex: null },
+    content: { sampledDay: "2026-12-22", sampledTime: "08:00", patientType: "contado", sections: [section], notes: "", requestedBy: "  " },
+  };
+
+  // Inspect the text nodes before react-pdf encodes them with the embedded fonts.
+  function labels() {
+    const { container } = pdf(LabReportDocument({ report, assets: {} }));
+    const values = [];
+    function visit(node) {
+      if (node.type === "TEXT_INSTANCE") values.push(node.value);
+      node.children?.forEach(visit);
+    }
+    visit(container.document);
+    return new Set(values);
+  }
+
+  const optional = ["Documento", "Edad", "Sexo", "Médico solicitante", "Unidad", "Valor de referencia", "Rango"];
+  const sparse = labels();
+  await renderLabReportPdf(report);
+  for (const label of [...optional, "Vacío", "Sin documento", "—"]) assert.ok(!sparse.has(label), label);
+  for (const label of ["Recuento", "0", "Fecha de la muestra"]) assert.ok(sparse.has(label), label);
+
+  Object.assign(report.patient, { id_type: "V", id_number: "12345678", birth_date: "1990-01-01", sex: "F" });
+  report.content.requestedBy = "Dra. Ejemplo";
+  Object.assign(result, { unit: "%", rules: [{ low: 0, high: 10 }] });
+  const complete = labels();
+  for (const label of [...optional, "Dra. Ejemplo"]) assert.ok(complete.has(label), label);
+
+  report.patient.pet = { species: "Perro", owner_first_name: "Luis", owner_last_name: "Ejemplo" };
+  const pet = labels();
+  assert.ok(pet.has("Propietario"));
+  assert.ok(!pet.has("Cédula del propietario"));
+});
