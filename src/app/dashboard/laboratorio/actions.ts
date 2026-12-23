@@ -9,7 +9,7 @@ import { isUuid } from "@/lib/crm/clinic";
 import { dbErrorMessage, type FormState } from "@/lib/crm/form-state";
 import { getViewer } from "@/lib/crm/viewer";
 import { imageFormat, SIGNATURE_BUCKET, SIGNATURE_MAX_BYTES } from "@/lib/lab/signature";
-import { sendLabResults, sendOnValidation } from "@/lib/lab/whatsapp";
+import { sendLabResults } from "@/lib/lab/whatsapp";
 import { parseContent } from "@/lib/lab/report";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -91,20 +91,13 @@ export async function saveLabReport(id: string, raw: unknown, expected: string):
   return { ok: true, updatedAt: data[0].updated_at };
 }
 
-/**
- * Saves the last changes and validates (signs) the report. Then, when the
- * administrators left it on and the patient accepted WhatsApp, its PDF goes
- * out to the patient's WhatsApp. That takes a few
- * seconds, so the page shows the delivery right away; a failed send leaves
- * the report validated, with the error on its page and the button to retry.
- */
+/** Saves and signs the report. Delivery is a separate action. */
 export async function validateLabReport(id: string, raw: unknown, expected: string): Promise<SaveResult> {
   const saved = await saveLabReport(id, raw, expected);
   if (!saved.ok) return saved;
   const supabase = await createClient();
   const { error } = await supabase.rpc("finalize_lab_report", { report: id });
   if (error) return { ok: false, error: labError(error, "No se pudo validar el informe.") };
-  await sendOnValidation(id);
   refresh();
   return saved;
 }

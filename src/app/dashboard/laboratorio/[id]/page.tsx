@@ -24,7 +24,7 @@ import { dayLong, documentOf, stampLong, clockTime } from "@/lib/lab/format";
 import { FLAG_INFO, formatAge } from "@/lib/lab/reference";
 import { PATIENT_TYPE_LABEL, reportNumber, tally } from "@/lib/lab/report";
 import { suggestPanels } from "@/lib/lab/search";
-import { automaticSend, whatsAppReadiness } from "@/lib/lab/whatsapp";
+import { whatsAppReadiness } from "@/lib/lab/whatsapp";
 import { createClient } from "@/lib/supabase/server";
 import { failureLabel } from "@/lib/whatsapp/labels";
 import { reopenLabReport } from "../actions";
@@ -34,7 +34,7 @@ export const metadata: Metadata = { title: "Informe de laboratorio" };
 // One report. A draft opens in the builder for doctors and administrators;
 // a validated report (or a draft for anyone else) shows how to hand it out
 // (printed, PDF, WhatsApp) with its results, deliveries and versions. Right
-// after validating (?validado=1) it says so, and what went out by WhatsApp.
+// after validating (?validado=1) it confirms the signature and offers delivery options.
 export default async function LabReportPage({ params, searchParams }: PageProps<"/dashboard/laboratorio/[id]">) {
   const viewer = await getViewer();
   return (
@@ -91,11 +91,10 @@ async function visitServices(appointmentId: string | null) {
 
 async function Builder({ report }: { report: LabReport }) {
   const pet = report.patient.pet;
-  const [viewer, settings, visit, autoSend, references] = await Promise.all([
+  const [viewer, settings, visit, references] = await Promise.all([
     getViewer(),
     getLabSettings(),
     visitServices(report.appointmentId),
-    automaticSend(report),
     // The catalog's intervals are for people: a pet's rows start with its species' last ones.
     pet ? petReferences(pet.species, report.id) : null,
   ]);
@@ -112,7 +111,6 @@ async function Builder({ report }: { report: LabReport }) {
       visit={visit.label}
       reopenReason={report.reopenReason}
       canDiscard={!report.reopenedAt}
-      autoSend={autoSend}
       dictation={dictationReady() && viewer.has("lab_dictation")}
       petReferences={references}
     />

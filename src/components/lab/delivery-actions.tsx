@@ -8,8 +8,8 @@ import { Icon } from "@/components/crm/icons";
 
 // "Entregar resultados": print the boleta, download the PDF, or send it by
 // WhatsApp. From the clinic's number when everything is in place (number
-// connected, template approved, patient's consent). It already goes out on its own when the report is
-// validated, so here it is sent again. Otherwise from this device's share
+// connected, template approved, patient's consent).
+// Otherwise, use this device's share
 // sheet, which on a phone offers WhatsApp with the PDF attached, or the
 // patient's chat plus the downloaded file on a computer.
 
@@ -170,7 +170,7 @@ export function DeliveryActions(props: Props) {
           {shared && <p className="text-[12px] text-[#135c62]">{shared}</p>}
           {!props.whatsApp.ready && (
             <p className="text-[12px] leading-snug text-stone">
-              Envío automático: {props.whatsApp.reason}{" "}
+              Desde el número del centro: {props.whatsApp.reason}{" "}
               {props.whatsApp.fixable === "patient" ? (
                 <a href={props.patientHref} className="font-medium text-teal hover:text-navy">
                   Ver ficha

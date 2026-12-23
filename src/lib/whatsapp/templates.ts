@@ -95,7 +95,7 @@ export const TEMPLATES: Record<TemplateKind, TemplateDefinition> = {
   lab_results: {
     name: "resultados_laboratorio_clave",
     label: "Resultados de laboratorio",
-    description: "Lleva el PDF del informe validado. Sale al validar el informe, o a mano desde Laboratorio.",
+    description: "Lleva el PDF del informe validado. Se envía manualmente desde Laboratorio.",
     document: true,
     buttons: false,
     body: lines(

@@ -289,12 +289,6 @@ async function WhatsAppSettings({ searchParams }: { searchParams: PageProps<"/da
               description="En cuanto se agenda una cita, en línea o en recepción, al WhatsApp de cada médico de la cita que tenga número."
             />
             <Switch
-              name="send_lab_results"
-              defaultChecked={settings?.send_lab_results ?? true}
-              label="Resultados de laboratorio al validar"
-              description="En cuanto el laboratorio valida un informe, su PDF sale al WhatsApp del paciente sin contraseña. Pausado, se envía a mano desde el informe."
-            />
-            <Switch
               name="send_lead_messages"
               defaultChecked={settings?.send_lead_messages ?? true}
               label="Bienvenida a los leads"
@@ -364,7 +358,7 @@ async function WhatsAppSettings({ searchParams }: { searchParams: PageProps<"/da
             </li>
             <li>A los pacientes nunca se les envía la cédula ni el servicio de la cita.</li>
             <li>
-              Los <strong>resultados de laboratorio</strong> salen al validar el informe, en un PDF sin contraseña. En el informe se ve si llegó y si lo leyó.
+              Los <strong>resultados de laboratorio</strong> se envían con el botón «Enviar por WhatsApp» del informe validado, en un PDF sin contraseña. En el informe se ve si llegó y si lo leyó.
             </li>
             <li>
               Cada médico con número recibe un <strong>aviso</strong> en cuanto se le agenda una cita: el paciente, el día, la hora y el

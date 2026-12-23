@@ -98,7 +98,6 @@ export async function saveWhatsAppSwitches(_prev: FormState, formData: FormData)
       send_confirmations: formData.get("send_confirmations") === "on",
       send_reminders: formData.get("send_reminders") === "on",
       send_doctor_alerts: formData.get("send_doctor_alerts") === "on",
-      send_lab_results: formData.get("send_lab_results") === "on",
       send_lead_messages: formData.get("send_lead_messages") === "on",
       capture_whatsapp_leads: formData.get("capture_whatsapp_leads") === "on",
     })

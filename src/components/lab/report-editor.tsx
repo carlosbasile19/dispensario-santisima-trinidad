@@ -20,7 +20,7 @@ import { FLAG_INFO, formatAge, patientFacts } from "@/lib/lab/reference";
 import { applyDictation, type Dictation } from "@/lib/lab/dictation";
 import { PATIENT_TYPE_LABEL, addPanel, addTest, reportNumber, tally, testsIn, withPetReferences } from "@/lib/lab/report";
 import { panelSize } from "@/lib/lab/search";
-import { PATIENT_TYPES, type AutoSend, type CategoryKey, type PatientType, type ReportContent, type ReportPatient, type ReportSigner } from "@/lib/lab/types";
+import { PATIENT_TYPES, type CategoryKey, type PatientType, type ReportContent, type ReportPatient, type ReportSigner } from "@/lib/lab/types";
 import type { BoletaReport } from "./boleta";
 import type { CatalogChoice } from "./catalog-picker";
 import { Dialog } from "./dialog";
@@ -55,8 +55,6 @@ export type EditorProps = {
   visit: string | null;
   reopenReason: string | null;
   canDiscard: boolean;
-  /** Whether validating also sends the PDF by WhatsApp, and where, or why not. */
-  autoSend: AutoSend;
   /** The server can sort dictations (Claude's key is set). */
   dictation: boolean;
   /**
@@ -209,8 +207,8 @@ export function ReportEditor(props: EditorProps) {
   const name = subjectName(props.patient);
   const number = reportNumber(props.number);
   const pdfUrl = `/dashboard/laboratorio/${props.id}/pdf?v=${encodeURIComponent(savedAt)}`;
-  /** The draft as it will be once validated: the copy WhatsApp takes, when it goes out. */
-  const previewUrl = `/dashboard/laboratorio/${props.id}/pdf?previa=${props.autoSend.will ? "whatsapp" : "1"}&v=${encodeURIComponent(savedAt)}`;
+  /** Preview the report before signing. */
+  const previewUrl = `/dashboard/laboratorio/${props.id}/pdf?previa=1&v=${encodeURIComponent(savedAt)}`;
   const boleta = useMemo<BoletaReport>(() => ({
     number: props.number,
     revision: props.revision,
@@ -478,7 +476,6 @@ export function ReportEditor(props: EditorProps) {
         signer={props.signer}
         number={number}
         revision={props.revision}
-        autoSend={props.autoSend}
         pdf={{ url: previewUrl, ready: save.kind === "saved", error: save.kind === "error" ? save.message : null }}
         onConfirm={async () => {
           if (inflight.current) await inflight.current;
@@ -561,7 +558,7 @@ function Stepper({ sections, results, total }: { sections: number; results: numb
     { label: "Paciente", detail: "Elegido", done: true, icon: "patients" },
     { label: "Exámenes", detail: sections ? `${sections} ${sections === 1 ? "sección" : "secciones"}` : "Por elegir", done: sections > 0, icon: "flask" },
     { label: "Resultados", detail: total ? `${results} de ${total}` : "—", done: total > 0 && results === total, icon: "pen" },
-    { label: "Validar y entregar", detail: "Firma del bioanalista", done: false, icon: "shield" },
+    { label: "Validar y firmar", detail: "Firma del bioanalista", done: false, icon: "shield" },
   ];
   const current = steps.findIndex((s) => !s.done);
   return (
@@ -826,7 +823,6 @@ function ValidateDialog({
   signer,
   number,
   revision,
-  autoSend,
   pdf,
   onConfirm,
 }: {
@@ -837,7 +833,6 @@ function ValidateDialog({
   signer: ReportSigner | null;
   number: string;
   revision: number;
-  autoSend: AutoSend;
   /** The PDF as it will be once validated; ready once the last changes are saved. */
   pdf: { url: string; ready: boolean; error: string | null };
   onConfirm: () => Promise<string | null>;
@@ -859,7 +854,7 @@ function ValidateDialog({
       title={`Validar el informe Nº ${number}`}
       description={
         view === "pdf"
-          ? `Así queda el PDF al validarlo${autoSend.will ? ", tal como le llega al paciente" : ""}. La marca «Vista previa» no sale en el informe.`
+          ? `Así queda el PDF al validarlo. La marca «Vista previa» no sale en el informe.`
           : "Revisa lo que se va a firmar. Al validarlo queda listo para imprimir y enviar."
       }
       icon="shield"
@@ -892,7 +887,7 @@ function ValidateDialog({
               className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-navy px-4 text-sm font-medium text-white hover:bg-teal disabled:opacity-60"
             >
               <Icon name="shield" className="size-4" />
-              {pending ? (autoSend.will ? "Validando y enviando…" : "Validando…") : "Validar y firmar"}
+              {pending ? "Validando…" : "Validar y firmar"}
             </button>
           </div>
         </div>
@@ -958,18 +953,10 @@ function ValidateDialog({
             )}
           </div>
 
-          <div
-            className={`flex flex-wrap items-center gap-x-4 gap-y-2.5 rounded-xl px-3 py-2.5 ${
-              autoSend.will ? "bg-mint/15 text-[#135c62]" : "bg-cream text-muted"
-            }`}
-          >
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 rounded-xl bg-mint/15 px-3 py-2.5 text-[#135c62]">
             <p className="flex min-w-0 flex-1 basis-[280px] gap-2 text-[13px] leading-relaxed">
               <Icon name="chat" className="mt-0.5 size-4 shrink-0" />
-              <span>
-                {autoSend.will
-                  ? `Al validarlo, el PDF sale solo por WhatsApp al ${autoSend.phone} sin contraseña.`
-                  : `Al validarlo no sale por WhatsApp. ${autoSend.reason}`}
-              </span>
+              <span>Validar no envía el informe. Después de firmarlo, podrás enviarlo por WhatsApp desde «Entregar resultados».</span>
             </p>
             {pdf.ready ? (
               <a

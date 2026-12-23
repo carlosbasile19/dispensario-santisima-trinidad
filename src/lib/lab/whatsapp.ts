@@ -11,11 +11,8 @@ import { getLabReport, type LabReport } from "./data";
 import { stampDay } from "./format";
 import { reportNumber } from "./report";
 import { signatureFor } from "./signature";
-import type { AutoSend } from "./types";
-
-// Sending a validated report from the clinic's WhatsApp number: on its own
-// when the report is validated (whatsapp_settings.send_lab_results), or by
-// hand from the report. The PDF is uploaded to the private bucket lab-reports. Meta
+// Staff send a validated report from the clinic's WhatsApp number.
+// The PDF is uploaded to the private bucket lab-reports. Meta
 // downloads it once from a signed link that expires in a few hours, and the
 // daily job deletes the copy after two days. The message itself carries no
 // result: only the first name, the day of the sample, and who validated it. The webhook then marks the delivery as delivered,
@@ -31,7 +28,7 @@ export type WhatsAppReadiness =
   | { ready: false; reason: string; fixable?: "patient" | "settings" };
 
 /**
- * The WhatsApp connection and switches of the report's own clinic. Read with
+ * The WhatsApp connection of the report's own clinic. Read with
  * the service role, which sees every clinic's row: always through here.
  */
 async function clinicWhatsApp(admin: Admin, reportId: string) {
@@ -39,7 +36,7 @@ async function clinicWhatsApp(admin: Admin, reportId: string) {
   if (!report) return { clinicId: null, settings: null };
   const { data: settings } = await admin
     .from("whatsapp_settings")
-    .select("connected, zernio_account_id, send_lab_results")
+    .select("connected, zernio_account_id")
     .eq("clinic_id", report.clinic_id)
     .maybeSingle();
   return { clinicId: report.clinic_id, settings };
@@ -48,15 +45,13 @@ async function clinicWhatsApp(admin: Admin, reportId: string) {
 /**
  * Whether this report can go out from the clinic's number, and if not why
  * (in Spanish, for the member). Reads as the service role, after the caller
- * has checked the member sees the report. `beforeValidation` asks about a
- * draft that is about to be validated.
+ * has checked the member sees the report.
  */
 export async function whatsAppReadiness(
   report: LabReport,
   admin: Admin | null = createAdminClient(),
-  { beforeValidation = false }: { beforeValidation?: boolean } = {},
 ): Promise<WhatsAppReadiness> {
-  if (report.status !== "final" && !beforeValidation) return { ready: false, reason: "Valida el informe antes de enviarlo." };
+  if (report.status !== "final") return { ready: false, reason: "Valida el informe antes de enviarlo." };
   if (!zernioConfig() || !admin) return { ready: false, reason: "WhatsApp no está configurado en el servidor.", fixable: "settings" };
   const { clinicId, settings } = await clinicWhatsApp(admin, report.id);
   const { data: template } = clinicId
@@ -88,18 +83,6 @@ export async function whatsAppReadiness(
     };
   }
   return { ready: true, phone: patient.phone_e164 };
-}
-
-/** What happens on WhatsApp when this draft is validated, for the validation dialog. */
-export async function automaticSend(report: LabReport): Promise<AutoSend> {
-  const admin = createAdminClient();
-  if (!admin) return { will: false, reason: "WhatsApp no está configurado en el servidor." };
-  const { settings } = await clinicWhatsApp(admin, report.id);
-  if (settings && !settings.send_lab_results) {
-    return { will: false, reason: "El envío automático de resultados está pausado (Administración › WhatsApp)." };
-  }
-  const readiness = await whatsAppReadiness(report, admin, { beforeValidation: true });
-  return readiness.ready ? { will: true, phone: readiness.phone } : { will: false, reason: readiness.reason };
 }
 
 /** WhatsApp copies omit the signature image and direct patients to pick up the signed report. */
@@ -155,7 +138,7 @@ async function deliver(
   report: LabReport,
   phone: string,
   admin: Admin,
-  { automatic, by }: { automatic: boolean; by: string | null },
+  by: string,
 ): Promise<SendResult> {
   const config = zernioConfig();
   const { settings } = await clinicWhatsApp(admin, report.id);
@@ -163,7 +146,7 @@ async function deliver(
 
   const { data: delivery, error: logError } = await admin
     .from("lab_report_deliveries")
-    .insert({ report_id: report.id, channel: "whatsapp", status: "sending", to_phone: phone, automatic, created_by: by })
+    .insert({ report_id: report.id, channel: "whatsapp", status: "sending", to_phone: phone, automatic: false, created_by: by })
     .select("id")
     .single();
   if (logError || !delivery) return { ok: false, error: "No se pudo registrar el envío. Inténtalo de nuevo." };
@@ -212,46 +195,14 @@ async function deliver(
 }
 
 /** Sends the validated report by hand (the member `by` pressed the button). */
-export async function sendLabResults(reportId: string, { by = null }: { by?: string | null } = {}): Promise<SendResult> {
+export async function sendLabResults(reportId: string, { by }: { by: string }): Promise<SendResult> {
   // RLS: the member must see the report.
   const report = await getLabReport(reportId);
   if (!report) return { ok: false, error: "No encontramos este informe." };
   const admin = createAdminClient();
   const readiness = await whatsAppReadiness(report, admin);
   if (!readiness.ready || !admin) return { ok: false, error: readiness.ready ? "WhatsApp no está configurado en el servidor." : readiness.reason };
-  return deliver(report, readiness.phone, admin, { automatic: false, by });
-}
-
-/**
- * The automatic send, right after a report is validated: only when the
- * administrators left it on, everything is in place and this revision has
- * not gone out by WhatsApp yet. It never throws: the validation stands
- * either way, and the report page shows what happened.
- */
-export async function sendOnValidation(reportId: string): Promise<SendResult | null> {
-  try {
-    const admin = createAdminClient();
-    if (!admin) return null;
-    const report = await getLabReport(reportId);
-    if (!report || report.status !== "final") return null;
-    const { settings } = await clinicWhatsApp(admin, report.id);
-    if (!settings?.send_lab_results) return null;
-    const { data: earlier } = await admin
-      .from("lab_report_deliveries")
-      .select("id")
-      .eq("report_id", report.id)
-      .eq("channel", "whatsapp")
-      .eq("revision", report.revision)
-      .neq("status", "failed")
-      .limit(1);
-    if (earlier?.length) return null;
-    const readiness = await whatsAppReadiness(report, admin);
-    if (!readiness.ready) return null;
-    return await deliver(report, readiness.phone, admin, { automatic: true, by: null });
-  } catch (error) {
-    console.error("lab WhatsApp automatic send failed", reportId, error instanceof Error ? error.message : error);
-    return null;
-  }
+  return deliver(report, readiness.phone, admin, by);
 }
 
 /** The daily job's cleanup: copies for WhatsApp older than two days. */
