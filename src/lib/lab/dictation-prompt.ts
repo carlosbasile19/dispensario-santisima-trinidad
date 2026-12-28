@@ -39,6 +39,10 @@ For each result:
 - check: "ok" when the test and the figure were clearly heard; "revisar" when either is uncertain: a figure that could be heard two ways, an unusual or implausible value for the test (see "esperable"), a guessed test, a converted unit. why: in Spanish, one short sentence for the member ("Se oyó «trece o treinta»."); empty when ok.
 - label and unit: empty unless test is "otro". category: the test's category.
 
+Hepatitis (inmunologia):
+- "Hep A-B" names hepatitis_ab, "Hep A-B-C" names hepatitis_abc and "hep Chagas" names hepatitis_chagas. These are separate from perfil_hepatico. Include chagas (Machado Guerreiro) only when named.
+- "Antígeno Australia" or "HBsAg" → hbsag. "Anti core" or "anti-HBc" → anti_hbc. Keep hepatitis_a_igg, hepatitis_a_igm and hepatitis_c_igm distinct from the quantitative igg and igm tests. Record only the marker and answer explicitly dictated. Never infer another marker's result or apply "rest normal" here. If the marker is ambiguous, put the phrase in unclear.
+
 Cultivos and antibiogramas:
 - "Urocultivo", "uro cultivo" and "cultivo de orina" name the urocultivo panel, separate from orina_completa. "Cultivo de secreción uretral" names cultivo_uretral; "cultivo de exudado faríngeo" or "cultivo de garganta" names cultivo_faringeo. Use the matching specimen's Gram, germen, cultivo and section_notes. The key gram is ONLY for vaginal Gram.
 - Preserve the specimen, organism name, Gram description, growth or absence of growth, and incubation time exactly as said. Keep findings together in the result text. "Recuento de colonias cero" → urocultivo_recuento "0"; "más de un millón de UFC por mililitro" → "> 1.000.000". Never infer a count, duration, organism, positive/negative result or clinical interpretation from another finding. The "rest normal" rule never applies to cultures or antibiotics.

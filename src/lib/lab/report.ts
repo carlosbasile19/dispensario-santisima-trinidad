@@ -60,6 +60,10 @@ export const LIMITS = { sections: 20, rowsPerSection: 80, rows: 300 } as const;
 const newId = () =>
   typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : Math.random().toString(36).slice(2, 14);
 
+// A marker added individually or by dictation needs the same heading as
+// one added in a profile, especially when extending an existing section.
+const hepatitisGroups = new Map(PANEL.hepatitis_abc.groups.flatMap(({ title, tests }) => tests.map((key) => [key, title] as const)));
+
 /** A row for a catalog test, with the catalog's unit, reference and usual answer. */
 export function rowFromTest(test: TestDef, group = ""): ReportRow {
   return {
@@ -77,7 +81,7 @@ export function rowFromTest(test: TestDef, group = ""): ReportRow {
     decimals: test.decimals ?? null,
     method: test.method ?? "",
     note: test.note ?? "",
-    group: group || (isAntibiotic(test.key) ? "Antibiograma" : ""),
+    group: group || hepatitisGroups.get(test.key) || (isAntibiotic(test.key) ? "Antibiograma" : ""),
   };
 }
 
@@ -219,13 +223,21 @@ export function printedSections(sections: ReportSection[]) {
 /** Consecutive rows sharing a sub-heading. */
 export function groupRows(rows: ReportRow[]) {
   const groups: { title: string; rows: ReportRow[] }[] = [];
+  // Ungrouped serology results after a marker must not appear under its heading.
+  let fallback = "";
   for (const row of rows) {
+    if (row.test && hepatitisGroups.has(row.test)) fallback = "Otros";
+    const title = row.group || fallback;
     const last = groups[groups.length - 1];
-    if (last && last.title === row.group) last.rows.push(row);
-    else groups.push({ title: row.group, rows: [row] });
+    if (last && last.title === title) last.rows.push(row);
+    else groups.push({ title, rows: [row] });
   }
   return groups;
 }
+
+// Keep the workbook's one marker per line in both print formats. Pairing
+// short answers would cut off the anti-HBc label on a half-sheet.
+export const canPairRows = (rows: ReportRow[]) => rows.length > 1 && !rows.some((row) => row.test && hepatitisGroups.has(row.test));
 
 // Checking what the browser sends ---------------------------------------------------------------
 

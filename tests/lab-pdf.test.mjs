@@ -3,6 +3,20 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 const { renderLabReportPdf } = await import("../src/lib/lab/pdf/render.tsx");
+const { pdf } = await import("@react-pdf/renderer");
+const { LabReportDocument } = await import("../src/lib/lab/pdf/document.tsx");
+
+// Inspect the text nodes before react-pdf encodes them with the embedded fonts.
+function pdfText(report) {
+  const { container } = pdf(LabReportDocument({ report, assets: {} }));
+  const values = [];
+  function visit(node) {
+    if (node.type === "TEXT_INSTANCE") values.push(node.value);
+    node.children?.forEach(visit);
+  }
+  visit(container.document);
+  return values;
+}
 
 test("WhatsApp and clinic PDFs are unencrypted even when the patient has an ID and birth date", async () => {
   const issued = "2026-12-22T12:00:00Z";
@@ -25,8 +39,6 @@ test("WhatsApp and clinic PDFs are unencrypted even when the patient has an ID a
 });
 
 test("PDF omits blank fields and empty columns while preserving zero and populated fields", async () => {
-  const { pdf } = await import("@react-pdf/renderer");
-  const { LabReportDocument } = await import("../src/lib/lab/pdf/document.tsx");
   const { customRow, newSection } = await import("../src/lib/lab/report.ts");
   const result = { ...customRow("Recuento"), kind: "number", value: "0" };
   const section = { ...newSection("hematologia"), rows: [result, { ...customRow("Vacío"), value: "  ", unit: "%" }] };
@@ -37,17 +49,7 @@ test("PDF omits blank fields and empty columns while preserving zero and populat
     content: { sampledDay: "2026-12-22", sampledTime: "08:00", patientType: "contado", sections: [section], notes: "", requestedBy: "  " },
   };
 
-  // Inspect the text nodes before react-pdf encodes them with the embedded fonts.
-  function labels() {
-    const { container } = pdf(LabReportDocument({ report, assets: {} }));
-    const values = [];
-    function visit(node) {
-      if (node.type === "TEXT_INSTANCE") values.push(node.value);
-      node.children?.forEach(visit);
-    }
-    visit(container.document);
-    return new Set(values);
-  }
+  const labels = () => new Set(pdfText(report));
 
   const optional = ["Documento", "Edad", "Sexo", "Médico solicitante", "Unidad", "Valor de referencia", "Rango"];
   const sparse = labels();
@@ -68,8 +70,6 @@ test("PDF omits blank fields and empty columns while preserving zero and populat
 });
 
 test("the PDF prints recorded susceptibilities in full without counting them as in range", async () => {
-  const { pdf } = await import("@react-pdf/renderer");
-  const { LabReportDocument } = await import("../src/lib/lab/pdf/document.tsx");
   const { applyDictation, normalizeDictation } = await import("../src/lib/lab/dictation.ts");
   const { content } = applyDictation(
     { sampledDay: "2026-12-28", sampledTime: "08:00", patientType: "contado", sections: [], notes: "", requestedBy: "" },
@@ -87,16 +87,31 @@ test("the PDF prints recorded susceptibilities in full without counting them as 
     number: 1, revision: 1, status: "draft", generatedAt: "2026-12-28T12:00:00Z",
     patient: { first_name: "Ana", last_name: "Ejemplo" }, facts: { age: null, sex: null }, content,
   };
-  const { container } = pdf(LabReportDocument({ report, assets: {} }));
-  const values = [];
-  function visit(node) {
-    if (node.type === "TEXT_INSTANCE") values.push(node.value);
-    node.children?.forEach(visit);
-  }
-  visit(container.document);
+  const values = pdfText(report);
   assert.equal(values[values.indexOf("Dentro del rango") + 1], "1", "only the glucose has a reference");
   for (const label of ["Urocultivo y antibiograma", "> 1.000.000", "UFC/mL", "Antibiograma", "Ceftriaxona", "Resistente", "Amikacina", "Sensible"]) {
     assert.ok(values.includes(label), label);
   }
   assert.ok(!values.includes("Germen aislado") && !values.includes("Ampicilina"));
+});
+
+test("the PDF keeps hepatitis answers beside their own labels and omits blank markers and groups", async () => {
+  const { PANEL } = await import("../src/lib/lab/catalog.ts");
+  const { addPanel } = await import("../src/lib/lab/report.ts");
+  const sections = addPanel([], PANEL.hepatitis_chagas);
+  const answers = { hbsag: "NEGATIVO", anti_hbc: "POSITIVO", hepatitis_c_igm: "NEGATIVO" };
+  for (const row of sections[0].rows) row.value = answers[row.test] ?? "";
+  const values = pdfText({
+    number: 1, revision: 1, status: "draft", generatedAt: "2026-12-28T12:00:00Z",
+    patient: { first_name: "Ana", last_name: "Ejemplo" }, facts: { age: null, sex: null },
+    content: { sampledDay: "2026-12-28", sampledTime: "08:00", patientType: "contado", sections, notes: "", requestedBy: "" },
+  });
+  const start = values.indexOf("Marcadores virales para hepatitis B");
+  assert.deepEqual(values.slice(start, start + 8), [
+    "Marcadores virales para hepatitis B", "Antígeno Australia (HBsAg)", "NEGATIVO", "Anticuerpos anti-core (anti-HBc)", "POSITIVO",
+    "Marcadores virales para hepatitis C", "Hepatitis C IgM", "NEGATIVO",
+  ]);
+  for (const label of ["Marcadores virales para hepatitis A", "Hepatitis A IgG", "Hepatitis A IgM", "Otros", "Chagas (Machado Guerreiro)", "Unidad", "Valor de referencia"]) {
+    assert.ok(!values.includes(label), label);
+  }
 });

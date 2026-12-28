@@ -10,7 +10,7 @@
 
 import { CATEGORY, PANEL, PANELS, TEST_LIST, TESTS, panelTests } from "./catalog";
 import { CULTURE_NAMES, isAntibiotic } from "./cultures";
-import { normalize } from "./search";
+import { catalogMatcher, normalize } from "./search";
 import type { CategoryKey, PanelDef, TestDef } from "./types";
 
 export type PriceKind = "test" | "panel";
@@ -272,20 +272,15 @@ export function quote(lines: readonly QuoteLine[], prices: PriceList, promotions
 
 // Finding what to add ------------------------------------------------------------
 
-const matches = (haystack: string, words: string[]) => {
-  const text = normalize(haystack);
-  return words.every((word) => text.includes(word));
-};
-
 /** Profiles and sellable exams matching a search, optionally within one area. */
 export function searchSellable(query: string, category: CategoryKey | "all" = "all") {
-  const words = normalize(query).split(" ").filter(Boolean);
+  const matches = catalogMatcher(query);
   const inCategory = (item: { category: CategoryKey }) => category === "all" || item.category === category;
   const panelText = (panel: PanelDef) => `${panel.title} ${panel.description ?? ""} ${panel.keywords ?? ""} ${CATEGORY[panel.category].title}`;
   const testText = (test: TestDef) => `${test.label} ${test.keywords ?? ""} ${CATEGORY[test.category].title}`;
   return {
-    panels: SOLD_PANELS.filter((panel) => inCategory(panel) && matches(panelText(panel), words)),
-    tests: SOLD_TESTS.filter((test) => inCategory(test) && matches(testText(test), words)),
+    panels: SOLD_PANELS.filter((panel) => inCategory(panel) && matches(normalize(panelText(panel)))),
+    tests: SOLD_TESTS.filter((test) => inCategory(test) && matches(normalize(testText(test)))),
   };
 }
 

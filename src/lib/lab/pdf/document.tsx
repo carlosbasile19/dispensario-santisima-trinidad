@@ -14,7 +14,7 @@ import { ageFrom } from "@/lib/crm/age";
 import { ownerDocument, ownerName, speciesLine, subjectName, subjectSex } from "@/lib/crm/pets";
 import { clockTime, dayLong, documentOf, stampLong } from "../format";
 import { FLAG_INFO, flagFor, formatAge, rangeBar, referenceLines, type PatientFacts } from "../reference";
-import { PATIENT_TYPE_LABEL, groupRows, printedSections, reportNumber, tally } from "../report";
+import { PATIENT_TYPE_LABEL, canPairRows, groupRows, printedSections, reportNumber, tally } from "../report";
 import type { SignatureImage } from "../signature";
 import type { Flag, ReportContent, ReportPatient, ReportRow, ReportSigner } from "../types";
 
@@ -468,7 +468,7 @@ export function LabReportDocument({ report, assets }: { report: PdfReport; asset
         {sections.map((section) => {
           const groups = groupRows(section.rows).map((group) => ({
             ...group,
-            pairs: group.rows.length > 1 && group.rows.every((row) => isPair(row, facts)),
+            pairs: canPairRows(group.rows) && group.rows.every((row) => isPair(row, facts)),
           }));
           const tableRows = groups.flatMap((group) => group.pairs ? [] : group.rows.filter((row) => !isSentence(row, facts)));
           // The heading travels with the first rows, so a section never starts at the foot of a page.

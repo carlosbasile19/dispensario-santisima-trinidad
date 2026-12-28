@@ -2,22 +2,25 @@
 // the figure or answer said right after. Only a hint on screen, so the member
 // sees the dictation being understood; the results come from Claude.
 
-import { TEST_LIST } from "./catalog";
+import { TEST_LIST, TESTS } from "./catalog";
 import { ANTIBIOTICS, CULTURE_NAMES, isAntibiotic, susceptibility } from "./cultures";
 import { tidyColonyCount } from "./numbers";
+import { expandMarkerNames } from "./search";
 
 type Term = { tokens: string[]; label: string };
 
 /** Lower case, no accents; figures keep their separators ("13,5"). */
-const tokensOf = (text: string) =>
-  text
+const tokensOf = (text: string) => {
+  const cleaned = text
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
-    .replace(/[^a-z0-9.,<>=≤≥]+/g, " ")
+    .replace(/[^a-z0-9.,<>=≤≥]+/g, " ");
+  return expandMarkerNames(cleaned)
     .split(" ")
     .map((token) => token.replace(/^[.,]+|[.,]+$/g, ""))
     .filter(Boolean);
+};
 
 /** Labels too common in speech to mean a test. */
 const SKIP = new Set(["otros", "color", "olor", "aspecto", "de"]);
@@ -35,6 +38,11 @@ const TERMS: Term[] = (() => {
   for (const phrases of Object.values(CULTURE_NAMES)) for (const phrase of phrases) add(phrase, phrases[0]);
   add("germen", "Germen aislado");
   add("conteo de colonias", "Recuento de colonias");
+  add("anti core", TESTS.anti_hbc.label);
+  add("anticore", TESTS.anti_hbc.label);
+  add("antiHBc", TESTS.anti_hbc.label);
+  add("antígeno de superficie de hepatitis B", TESTS.hbsag.label);
+  add("Chaga", TESTS.chagas.label);
   for (const test of TEST_LIST) {
     // "Transaminasa oxalacética (TGO)" is said either way.
     const label = test.label.replace(/\s*\(.*?\)\s*/g, " ").trim();
@@ -99,6 +107,10 @@ export function detectMentions(text: string): Mention[] {
       }
       if (FIGURE.test(tokens[j])) {
         value = tokens[j + 1] === "mil" ? `${tokens[j]} mil` : tokens[j];
+        break;
+      }
+      if (tokens[j] === "no" && tokens[j + 1] === "reactivo") {
+        value = "NO REACTIVO";
         break;
       }
       if (ANSWERS.has(tokens[j])) {

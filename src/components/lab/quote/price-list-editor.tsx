@@ -6,7 +6,7 @@ import { saveLabPrices, type PriceChange } from "@/app/dashboard/laboratorio/pre
 import { Icon } from "@/components/crm/icons";
 import { CATEGORIES } from "@/lib/lab/catalog";
 import { centsToInput, formatUsd, parseCents } from "@/lib/crm/money";
-import { normalize } from "@/lib/lab/search";
+import { catalogMatcher, normalize } from "@/lib/lab/search";
 import { SOLD_PANELS, SOLD_TESTS, itemDetail, itemTitle, panelSeparately, priceKey, type PriceKind, type PriceList } from "@/lib/lab/quote";
 import type { CategoryKey } from "@/lib/lab/types";
 
@@ -72,12 +72,12 @@ export function PriceListEditor({ prices, updatedAt }: { prices: PriceList; upda
   }, [dirty]);
 
   const priced = ROWS.filter((row) => prices[row.key] !== undefined).length;
-  const words = normalize(query).split(" ").filter(Boolean);
+  const matches = catalogMatcher(query);
   const visible = ROWS.filter(
     (row) =>
       (category === "all" || CATEGORY_OF.get(row.key) === category) &&
       (!onlyMissing || prices[row.key] === undefined || row.key in drafts) &&
-      words.every((word) => row.search.includes(word)),
+      matches(row.search),
   );
   const groups = CATEGORIES.map((c) => ({ category: c, rows: visible.filter((row) => CATEGORY_OF.get(row.key) === c.key) })).filter((g) => g.rows.length);
 

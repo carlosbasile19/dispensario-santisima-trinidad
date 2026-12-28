@@ -7,7 +7,7 @@ import { LAB_INFO } from "@/lib/lab/config";
 import { isAntibiotic } from "@/lib/lab/cultures";
 import { clockTime, dayShort, documentOf, stampDay, stampTime } from "@/lib/lab/format";
 import { FLAG_INFO, flagFor, formatAge, referenceLines, type PatientFacts } from "@/lib/lab/reference";
-import { PATIENT_TYPE_LABEL, groupRows, printedSections, reportNumber } from "@/lib/lab/report";
+import { PATIENT_TYPE_LABEL, canPairRows, groupRows, printedSections, reportNumber } from "@/lib/lab/report";
 import type { ReportContent, ReportPatient, ReportPet, ReportRow, ReportSection, ReportSigner } from "@/lib/lab/types";
 import mark from "../../../public/images/brand/mark.png";
 import { FitSheet } from "./fit-sheet";
@@ -111,7 +111,7 @@ function sectionLines(section: ReportSection, facts: PatientFacts) {
   const lines: Line[] = [];
   for (const group of groups) {
     if (group.title) lines.push({ kind: "group", title: group.title });
-    const pairs = group.rows.length > 1 && group.rows.every((row) => isPair(row, facts));
+    const pairs = canPairRows(group.rows) && group.rows.every((row) => isPair(row, facts));
     if (pairs) for (let i = 0; i < group.rows.length; i += 2) lines.push({ kind: "pairs", rows: group.rows.slice(i, i + 2) });
     else for (const row of group.rows) lines.push({ kind: "row", row });
   }
