@@ -1,6 +1,7 @@
 import "server-only";
 
 import { CATEGORIES, PANELS, TEST_LIST, panelTests } from "./catalog";
+import { dictationKey } from "./cultures";
 import { formatNumber } from "./numbers";
 import { PATIENT_TYPES, type CategoryKey, type ReportSection } from "./types";
 
@@ -37,6 +38,12 @@ For each result:
 - heard: the words of the dictation the value came from, copied exactly, at most 80 characters.
 - check: "ok" when the test and the figure were clearly heard; "revisar" when either is uncertain: a figure that could be heard two ways, an unusual or implausible value for the test (see "esperable"), a guessed test, a converted unit. why: in Spanish, one short sentence for the member ("Se oyó «trece o treinta»."); empty when ok.
 - label and unit: empty unless test is "otro". category: the test's category.
+
+Cultivos and antibiogramas:
+- "Urocultivo", "uro cultivo" and "cultivo de orina" name the urocultivo panel, separate from orina_completa. "Cultivo de secreción uretral" names cultivo_uretral; "cultivo de exudado faríngeo" or "cultivo de garganta" names cultivo_faringeo. Use the matching specimen's Gram, germen, cultivo and section_notes. The key gram is ONLY for vaginal Gram.
+- Preserve the specimen, organism name, Gram description, growth or absence of growth, and incubation time exactly as said. Keep findings together in the result text. "Recuento de colonias cero" → urocultivo_recuento "0"; "más de un millón de UFC por mililitro" → "> 1.000.000". Never infer a count, duration, organism, positive/negative result or clinical interpretation from another finding. The "rest normal" rule never applies to cultures or antibiotics.
+- Each antibiotic gets its own atb_ key. For these keys ONLY, set category to the corresponding specimen (urocultivo, cultivo_uretral or cultivo_faringeo), even though the drug list appears once under microbiologia. A culture already includes its antibiogram. Only name the separate antibiograma panel and use microbiologia for a standalone antibiogram. Use the current report's specimen for a follow-up when unambiguous.
+- Map only explicit S/ese/sensible, I/intermedio and R/erre/resistente. "Urocultivo, antibiograma, ampicilina R, ceftriaxona sensible" → panel urocultivo, atb_ampicilina "Resistente" and atb_ceftriaxona "Sensible", both category urocultivo. Keep combination drugs distinct from single drugs. Never infer susceptibility. If the specimen, organism or answer is ambiguous, put the phrase in unclear instead of guessing or merging isolates.
 
 Also:
 - panels: the catalog panels the speaker named as a whole ("hematología completa", "perfil lipídico", "orina completa", "heces"). Not panels inferred from single tests.
@@ -113,7 +120,7 @@ export function dictationUserTurn({ transcript, facts, today, now, sections }: {
   const age = facts.age === null ? "no registrada" : `${facts.age} años`;
   const present = new Map<CategoryKey, string[]>();
   for (const section of sections) {
-    const names = section.rows.map((row) => row.test ?? `otro: ${row.label}`);
+    const names = section.rows.map((row) => row.test ? dictationKey(row.test) : `otro: ${row.label}`);
     if (names.length) present.set(section.category, [...(present.get(section.category) ?? []), ...names]);
   }
   const inReport = present.size ? [...present].map(([category, names]) => `- ${category}: ${names.join(", ")}`).join("\n") : "(ninguna todavía)";

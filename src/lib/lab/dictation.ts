@@ -7,8 +7,9 @@
 // Shared by the route and the editor.
 
 import { CATEGORY, CATEGORIES, PANEL, TESTS, TEST_LIST } from "./catalog";
+import { isAntibiotic, specimenKey, susceptibility } from "./cultures";
 import { FORMULAS, HUMAN_ESTIMATES, applyFormulas } from "./formulas";
-import { formatNumber, parseResult, tidyNumber } from "./numbers";
+import { formatNumber, parseResult, tidyColonyCount, tidyNumber } from "./numbers";
 import { answerKey } from "./reference";
 import { LIMITS, addPanel, addTest, customRow, newSection, rowFromTest, sortSections, testsIn, withPetReferences } from "./report";
 import { normalize } from "./search";
@@ -93,9 +94,12 @@ function spokenFigure(text: string, unit: string) {
 }
 
 /** A result in the house style for its kind, or one of the test's usual answers. */
-export function houseValue(raw: string, kind: ResultKind, options: readonly string[] = [], unit = "") {
+export function houseValue(raw: string, kind: ResultKind, test: string | null, unit: string) {
   const text = raw.replace(/\s+/g, " ").trim();
-  const usual = options.find((option) => answerKey(option) === answerKey(text));
+  if (isAntibiotic(test)) return susceptibility(text) ?? text;
+  if (test === "urocultivo_recuento") return tidyColonyCount(text);
+  const options = test ? TESTS[test]?.options : undefined;
+  const usual = options?.find((option) => answerKey(option) === answerKey(text));
   if (usual) return usual;
   if (kind === "number") return tidyNumber(spokenFigure(text, unit));
   if (kind === "option") return text.toLocaleUpperCase("es");
@@ -104,6 +108,11 @@ export function houseValue(raw: string, kind: ResultKind, options: readonly stri
 
 /** The editor's warning for a figure far outside what the test can measure. */
 export function implausible(test: string | null, value: string) {
+  if (isAntibiotic(test) && value.trim() && !susceptibility(value)) return "Confirma la sensibilidad del antibiótico (S, I o R).";
+  if (test === "urocultivo_recuento" && value.trim()) {
+    const count = parseResult(tidyColonyCount(value));
+    if (count === null || count < 0) return "Revisa el recuento de colonias en UFC/mL.";
+  }
   const def = test ? TESTS[test] : null;
   if (!def?.plausible || def.kind !== "number") return null;
   const number = parseResult(value);
@@ -119,23 +128,21 @@ const idOf = (test: string | null, label: string) => (test ? `t:${test}` : `c:${
 export function normalizeResult(raw: unknown): DictatedResult | null {
   if (!isObject(raw)) return null;
   const key = typeof raw.test === "string" ? raw.test : "";
-  const def = TESTS[key] ?? null;
+  const area = typeof raw.category === "string" && CATEGORY_KEYS.has(raw.category) ? raw.category as CategoryKey : "otros";
+  const def = TESTS[specimenKey(key, area)] ?? null;
   const label = def ? def.label : clean(raw.label, 120);
   if (!label) return null;
-  const category: CategoryKey = def
-    ? def.category
-    : typeof raw.category === "string" && CATEGORY_KEYS.has(raw.category)
-      ? (raw.category as CategoryKey)
-      : "otros";
+  const category = def?.category ?? area;
   const said = clean(raw.value, 600);
   if (!said) return null;
   const unit = def ? (def.unit ?? "") : clean(raw.unit, 30);
   const kind: ResultKind = def ? def.kind : parseResult(spokenFigure(said, unit)) !== null ? "number" : "text";
-  const value = houseValue(said, kind, def?.options, unit);
+  const value = houseValue(said, kind, def?.key ?? null, unit);
   if (!value) return null;
 
   const doubts = [
     raw.check === "revisar" ? clean(raw.why, 200) || "Revisa este valor." : "",
+    isAntibiotic(key) && area !== category ? "Confirma la muestra del antibiograma." : "",
     implausible(def?.key ?? null, value) ?? "",
   ].filter(Boolean);
   return {
@@ -424,7 +431,7 @@ export function missingFromPanels(sections: ReportSection[], dictation: Pick<Dic
       const panel = PANEL[key];
       const tests = panel.groups
         .flatMap((group) => group.tests)
-        .filter((test) => !dictated.has(test) && !present.has(test) && !TESTS[test]?.derive && !TESTS[test]?.default);
+        .filter((test) => !dictated.has(test) && !present.has(test) && !TESTS[test]?.derive && !TESTS[test]?.default && !TESTS[test]?.optional);
       return { panel: panel.title, category: panel.category, tests: tests.map((test) => TESTS[test]?.label ?? test) };
     })
     .filter((entry) => entry.tests.length);

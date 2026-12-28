@@ -4,6 +4,7 @@ import { BioanalisisLogo } from "@/components/service-logo";
 import { ageFrom } from "@/lib/crm/age";
 import { SPECIES_INFO, isSpecies, ownerDocument, ownerName, petSexShort, subjectName } from "@/lib/crm/pets";
 import { LAB_INFO } from "@/lib/lab/config";
+import { isAntibiotic } from "@/lib/lab/cultures";
 import { clockTime, dayShort, documentOf, stampDay, stampTime } from "@/lib/lab/format";
 import { FLAG_INFO, flagFor, formatAge, referenceLines, type PatientFacts } from "@/lib/lab/reference";
 import { PATIENT_TYPE_LABEL, groupRows, printedSections, reportNumber } from "@/lib/lab/report";
@@ -273,7 +274,10 @@ function PanelLine({ line, facts, fluid = false }: { line: Line; facts: PatientF
         }
       >
         {line.rows.map((row) => (
-          <div key={row.id} className={`grid min-w-0 ${fluid ? `${PAIR_FLUID} border-black/15 group-data-[cols=2]/results:border-b` : "grid-cols-[48%_52%]"}`}>
+          <div
+            key={row.id}
+            className={`grid min-w-0 ${isAntibiotic(row.test) ? "grid-cols-[64%_36%]" : fluid ? PAIR_FLUID : "grid-cols-[48%_52%]"} ${fluid ? "border-black/15 group-data-[cols=2]/results:border-b" : ""}`}
+          >
             <span className={fluid ? "pr-2 break-words uppercase" : "truncate uppercase"}>{row.label}</span>
             <span className={fluid ? value : "truncate font-medium"}>
               {row.value}

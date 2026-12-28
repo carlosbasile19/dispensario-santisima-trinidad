@@ -3,6 +3,7 @@
 // database only ever stores well-formed sections.
 
 import { CATEGORIES, CATEGORY, DIFFERENTIAL_TESTS, PANEL, TESTS, categoryOrder, panelTests } from "./catalog";
+import { isAntibiotic } from "./cultures";
 import { FORMULAS, HUMAN_ESTIMATES, applyFormulas } from "./formulas";
 import { parseResult } from "./numbers";
 import { checkable, flagFor, type PatientFacts } from "./reference";
@@ -76,7 +77,7 @@ export function rowFromTest(test: TestDef, group = ""): ReportRow {
     decimals: test.decimals ?? null,
     method: test.method ?? "",
     note: test.note ?? "",
-    group,
+    group: group || (isAntibiotic(test.key) ? "Antibiograma" : ""),
   };
 }
 
@@ -185,6 +186,8 @@ export const panelIsIn = (sections: ReportSection[], key: string) => {
 
 // Counting -------------------------------------------------------------------------
 
+export const missingResult = (row: ReportRow) => !row.value.trim() && !(row.test && TESTS[row.test]?.optional);
+
 export function tally(sections: ReportSection[], facts: PatientFacts) {
   let results = 0;
   let empty = 0;
@@ -194,7 +197,7 @@ export function tally(sections: ReportSection[], facts: PatientFacts) {
   for (const section of sections) {
     for (const row of section.rows) {
       if (!row.value.trim()) {
-        empty++;
+        if (missingResult(row)) empty++;
         continue;
       }
       results++;

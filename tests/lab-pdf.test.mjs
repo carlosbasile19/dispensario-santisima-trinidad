@@ -66,3 +66,37 @@ test("PDF omits blank fields and empty columns while preserving zero and populat
   assert.ok(pet.has("Propietario"));
   assert.ok(!pet.has("Cédula del propietario"));
 });
+
+test("the PDF prints recorded susceptibilities in full without counting them as in range", async () => {
+  const { pdf } = await import("@react-pdf/renderer");
+  const { LabReportDocument } = await import("../src/lib/lab/pdf/document.tsx");
+  const { applyDictation, normalizeDictation } = await import("../src/lib/lab/dictation.ts");
+  const { content } = applyDictation(
+    { sampledDay: "2026-12-28", sampledTime: "08:00", patientType: "contado", sections: [], notes: "", requestedBy: "" },
+    normalizeDictation({
+      panels: ["urocultivo"],
+      results: [
+        { test: "urocultivo_recuento", value: ">1000000" },
+        { test: "atb_ceftriaxona", category: "urocultivo", value: "R" },
+        { test: "atb_amikacina", category: "urocultivo", value: "S" },
+        { test: "glicemia", value: "90" },
+      ],
+    }),
+  );
+  const report = {
+    number: 1, revision: 1, status: "draft", generatedAt: "2026-12-28T12:00:00Z",
+    patient: { first_name: "Ana", last_name: "Ejemplo" }, facts: { age: null, sex: null }, content,
+  };
+  const { container } = pdf(LabReportDocument({ report, assets: {} }));
+  const values = [];
+  function visit(node) {
+    if (node.type === "TEXT_INSTANCE") values.push(node.value);
+    node.children?.forEach(visit);
+  }
+  visit(container.document);
+  assert.equal(values[values.indexOf("Dentro del rango") + 1], "1", "only the glucose has a reference");
+  for (const label of ["Urocultivo y antibiograma", "> 1.000.000", "UFC/mL", "Antibiograma", "Ceftriaxona", "Resistente", "Amikacina", "Sensible"]) {
+    assert.ok(values.includes(label), label);
+  }
+  assert.ok(!values.includes("Germen aislado") && !values.includes("Ampicilina"));
+});

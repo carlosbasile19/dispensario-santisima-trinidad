@@ -440,8 +440,8 @@ export function LabReportDocument({ report, assets }: { report: PdfReport; asset
           </View>
           <View style={s.stat}>
             <Text style={s.label}>Dentro del rango</Text>
-            {/* A pet's rows without a typed reference are not "within" anything. */}
-            <Text style={s.statValue}>{pet ? within : results - flagged.length}</Text>
+            {/* Findings without a reference (e.g. an antibiogram) have no range. */}
+            <Text style={s.statValue}>{within}</Text>
           </View>
           <View style={flagged.length ? [s.stat, s.statLast, s.statAlert] : [s.stat, s.statLast]}>
             <Text style={flagged.length ? [s.label, { color: C.alert }] : s.label}>Fuera del rango</Text>

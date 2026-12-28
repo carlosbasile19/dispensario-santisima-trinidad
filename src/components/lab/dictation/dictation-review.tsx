@@ -5,13 +5,13 @@ import { useId, useMemo, type CSSProperties } from "react";
 import { Icon } from "@/components/crm/icons";
 import { inputClass } from "@/components/crm/styles";
 import { CATEGORIES, CATEGORY, PANEL, TESTS } from "@/lib/lab/catalog";
+import { ANTIBIOGRAMS, isAntibiotic } from "@/lib/lab/cultures";
 import { computedByDictation, currentValue, houseValue, implausible, missingFromPanels, type ComputedRow, type Dictation, type DictatedResult } from "@/lib/lab/dictation";
 import { FORMULAS } from "@/lib/lab/formulas";
-import { tidyNumber } from "@/lib/lab/numbers";
 import { flagFor, rangeBar, referenceLines, type PatientFacts } from "@/lib/lab/reference";
 import { PATIENT_TYPE_LABEL, customRow, rowFromTest } from "@/lib/lab/report";
 import { PATIENT_TYPES, type CategoryKey, type PatientType, type ReportRow, type ReportSection } from "@/lib/lab/types";
-import { FlagBadge } from "../section-editor";
+import { AntibiogramSummary, FlagBadge } from "../section-editor";
 
 // The review of a dictation: every result Claude found, grouped by exam as
 // the report prints them, each with what was heard, its reference and flag
@@ -43,7 +43,7 @@ export function reviewed(review: Review): Dictation {
     ...d,
     results: d.results
       .filter((r) => !review.skipped[r.id] && r.value.trim())
-      .map((r) => ({ ...r, value: houseValue(r.value, r.kind, r.test ? TESTS[r.test]?.options : [], r.unit) })),
+      .map((r) => ({ ...r, value: houseValue(r.value, r.kind, r.test, r.unit) })),
     sectionNotes: d.sectionNotes.filter((n) => n.note.trim()),
     notes: d.notes.trim(),
     requestedBy: d.requestedBy.trim(),
@@ -157,6 +157,11 @@ export function ReviewList({
               />
             ))}
           </ul>
+          {review && group.items.some((r) => isAntibiotic(r.test)) && (
+            <div className="border-t border-line bg-cream/40 px-4 py-2.5">
+              <AntibiogramSummary dictated rows={group.items.filter((r) => !review.skipped[r.id])} />
+            </div>
+          )}
           {group.computed.length > 0 && <ComputedList entries={group.computed} facts={facts} />}
           {missing
             .filter((m) => m.category === group.category)
@@ -255,6 +260,7 @@ function ResultRow({
   const options = result.test ? (TESTS[result.test]?.options ?? []) : [];
   const replaces = before && before.value.trim() && before.value !== result.value ? before.value : null;
   const isNew = !before;
+  const finding = result.kind === "text" && Boolean(ANTIBIOGRAMS[result.category]);
 
   return (
     <li
@@ -283,35 +289,50 @@ function ResultRow({
           </p>
           {result.heard && <p className="mt-0.5 line-clamp-2 text-[12px] leading-snug text-stone italic">«{result.heard}»</p>}
         </div>
-        <div className="col-start-2 flex items-center gap-2 sm:col-start-3 sm:justify-end">
-          <div className={`relative max-w-full ${result.kind === "number" ? "w-[136px]" : "w-[200px]"}`}>
-            <input
+        <div className={`col-start-2 flex items-center gap-2 ${finding ? "col-end-[-1] row-start-2" : "sm:col-start-3 sm:justify-end"}`}>
+          {finding ? (
+            <textarea
               value={result.value}
               readOnly={!editable}
               disabled={skipped}
-              list={options.length ? listId : undefined}
-              inputMode={result.kind === "number" ? "decimal" : undefined}
+              rows={Math.min(6, Math.ceil(result.value.length / 45) || 1)}
+              maxLength={600}
               aria-label={`Resultado de ${result.label}`}
               onChange={(e) => onValue(e.target.value)}
-              onBlur={(e) => {
-                if (result.kind !== "number") return;
-                const tidy = tidyNumber(e.target.value);
-                if (tidy !== e.target.value) onValue(tidy);
-              }}
-              className={`${inputClass} h-9 font-mono text-[14px] tabular-nums ${flag ? "border-coral/60 text-[#b03a36]" : ""} ${editable ? "" : "border-dashed bg-cream/50"}`}
+              className={`${inputClass} h-auto min-h-9 resize-y py-1.5 leading-snug ${editable ? "" : "border-dashed bg-cream/50"}`}
             />
-            {options.length > 0 && (
-              <datalist id={listId}>
-                {options.map((option) => (
-                  <option key={option} value={option} />
-                ))}
-              </datalist>
-            )}
-          </div>
-          <span className="w-12 shrink-0 truncate text-[12px] text-muted">{result.unit}</span>
-          <span className="w-[76px] shrink-0">
-            <FlagBadge flag={shown} />
-          </span>
+          ) : (
+            <div className={`relative max-w-full ${result.kind === "number" ? "w-[136px]" : "w-[200px]"}`}>
+              <input
+                value={result.value}
+                readOnly={!editable}
+                disabled={skipped}
+                list={options.length ? listId : undefined}
+                inputMode={result.kind === "number" ? "decimal" : undefined}
+                aria-label={`Resultado de ${result.label}`}
+                onChange={(e) => onValue(e.target.value)}
+                onBlur={(e) => {
+                  if (result.kind !== "number" && !isAntibiotic(result.test)) return;
+                  const tidy = houseValue(e.target.value, result.kind, result.test, result.unit);
+                  if (tidy !== e.target.value) onValue(tidy);
+                }}
+                className={`${inputClass} h-9 font-mono text-[14px] tabular-nums ${flag ? "border-coral/60 text-[#b03a36]" : ""} ${editable ? "" : "border-dashed bg-cream/50"}`}
+              />
+              {options.length > 0 && (
+                <datalist id={listId}>
+                  {options.map((option) => (
+                    <option key={option} value={option} />
+                  ))}
+                </datalist>
+              )}
+            </div>
+          )}
+          {(!finding || result.unit) && <span className="w-12 shrink-0 truncate text-[12px] text-muted">{result.unit}</span>}
+          {(!finding || shown) && (
+            <span className="w-[76px] shrink-0">
+              <FlagBadge flag={shown} />
+            </span>
+          )}
         </div>
       </div>
 
