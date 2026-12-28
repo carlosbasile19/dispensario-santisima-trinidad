@@ -325,6 +325,13 @@ qual("inmunologia", "cmv_igg", "Citomegalovirus IgG", { refText: DILUTIONS_8_16 
 qual("inmunologia", "cmv_igm", "Citomegalovirus IgM", { refText: DILUTIONS_8_16 });
 qual("inmunologia", "bence_jones", "Proteína de Bence Jones");
 qual("inmunologia", "vph", "Marcador sérico VPH", { keywords: "virus papiloma humano" });
+// FORMATO PARA HEPATITIS (NEW).xls. The four negatives on Hep A-B are
+// entered results. The workbook gives no defaults or reference intervals.
+opt("inmunologia", "hbsag", "Antígeno Australia (HBsAg)", NEG_POS, { keywords: "hepatitis B antígeno de superficie" });
+opt("inmunologia", "anti_hbc", "Anticuerpos anti-core (anti-HBc)", NEG_POS, { keywords: "hepatitis B anticore antihbc" });
+opt("inmunologia", "hepatitis_a_igg", "Hepatitis A IgG", NEG_POS);
+opt("inmunologia", "hepatitis_a_igm", "Hepatitis A IgM", NEG_POS);
+opt("inmunologia", "hepatitis_c_igm", "Hepatitis C IgM", NEG_POS);
 qual("inmunologia", "chagas", "Chagas (Machado Guerreiro)");
 qual("inmunologia", "coombs_directo", "Coombs directo");
 qual("inmunologia", "coombs_indirecto", "Coombs indirecto");
@@ -505,6 +512,19 @@ const p = (key: string, category: CategoryKey, title: string, tests: string[], e
 const LIPIDS = ["colesterol_total", "hdl", "ldl", "vldl", "trigliceridos"];
 const DIFFERENTIAL = ["segmentados", "linfocitos", "eosinofilos", "monocitos"];
 
+// Each sheet starts with B, then A. Reuse the same rows when expanding
+// a profile, including the existing standalone Chagas test.
+const HEPATITIS = {
+  category: "inmunologia",
+  sectionTitle: "Inmunología",
+  keywords: "marcadores hepáticos virales inmunología",
+} as const;
+const HEPATITIS_AB = [
+  { title: "Marcadores virales para hepatitis B", tests: ["hbsag", "anti_hbc"] },
+  { title: "Marcadores virales para hepatitis A", tests: ["hepatitis_a_igg", "hepatitis_a_igm"] },
+];
+const HEPATITIS_ABC = [...HEPATITIS_AB, { title: "Marcadores virales para hepatitis C", tests: ["hepatitis_c_igm"] }];
+
 export const PANELS: readonly PanelDef[] = [
   p("hematologia_completa", "hematologia", "Hematología completa", ["hemoglobina", "hematocrito", "vcm", "hcm", "chcm", "plaquetas", "leucocitos", ...DIFFERENTIAL], {
     description: "Serie roja, índices, plaquetas y fórmula leucocitaria",
@@ -604,6 +624,14 @@ export const PANELS: readonly PanelDef[] = [
   p("antilupicos", "inmunologia", "Anticuerpos antilúpicos", ["ana", "anti_dna", "smith"], { keywords: "lupus" }),
   p("antidoping", "inmunologia", "Test antidoping", ["cocaina_suero", "marihuana_suero", "cocaina_orina", "marihuana_orina"]),
   p("citomegalovirus", "inmunologia", "Citomegalovirus", ["cmv_igg", "cmv_igm"]),
+  { ...HEPATITIS, key: "hepatitis_ab", title: "Hepatitis A y B", groups: HEPATITIS_AB },
+  { ...HEPATITIS, key: "hepatitis_abc", title: "Hepatitis A, B y C", groups: HEPATITIS_ABC },
+  {
+    ...HEPATITIS,
+    key: "hepatitis_chagas",
+    title: "Hepatitis A, B y C + Chagas",
+    groups: [...HEPATITIS_ABC, { title: "Otros", tests: ["chagas"] }],
+  },
   p("coombs", "inmunologia", "Coombs", ["coombs_directo", "coombs_indirecto"]),
 
   p("inmunoglobulinas", "anticuerpos", "Inmunoglobulinas", ["ige", "igg", "iga", "igm"]),
