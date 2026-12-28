@@ -69,6 +69,9 @@ export type CategoryKey =
   | "cardiologia"
   | "farmacos"
   | "microbiologia"
+  | "urocultivo"
+  | "cultivo_uretral"
+  | "cultivo_faringeo"
   | "otros";
 
 export type TestDef = {
@@ -98,6 +101,8 @@ export type TestDef = {
   plausible?: readonly [number, number];
   /** Extra words the catalog search matches. */
   keywords?: string;
+  /** Only reported when applicable, e.g. the organism in a positive culture. */
+  optional?: boolean;
 };
 
 export type PanelGroup = { title?: string; tests: readonly string[] };

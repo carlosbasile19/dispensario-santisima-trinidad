@@ -61,3 +61,19 @@ export function tidyNumber(raw: string) {
   const shown = formatNumber(value, typedDecimals(raw));
   return sign ? `${sign} ${shown}` : shown;
 }
+
+/** Colony counts are already per mL. Expand an explicit scale, retaining
+ * bounds such as the workbook's "más de 1.000.000"; never infer growth. */
+export function tidyColonyCount(raw: string) {
+  const count = raw.trim()
+    .replace(/\s*(?:de )?(?:UFC(?:\s*\/\s*mL| por mililitro)|unidad(?:es)? formadoras? de colonias? por mililitros?)(?: de orina)?\.?$/i, "")
+    .replace(/^(?:más|mas|mayor) (?:de|que) /i, "> ")
+    .replace(/^(?:menos|menor) (?:de|que) /i, "< ")
+    .replace(/^cero$/i, "0");
+  const scaled = count.match(/^(<=|>=|<|>|≤|≥)?\s*(\d+(?:[.,]\d+)?|un)\s*(mil|mill[oó]n|millones)$/i);
+  if (!scaled) return tidyNumber(count);
+  const quantity = scaled[2].toLowerCase() === "un" ? 1 : parseResult(scaled[2]);
+  if (quantity === null) return count;
+  const total = quantity * (scaled[3].toLowerCase() === "mil" ? 1_000 : 1_000_000);
+  return Number.isSafeInteger(total) ? tidyNumber(`${scaled[1] ?? ""}${total}`) : count;
+}

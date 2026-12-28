@@ -3,7 +3,8 @@
 import { useId, useRef, useState, type KeyboardEvent } from "react";
 
 import { inputClass } from "@/components/crm/styles";
-import { tidyNumber } from "@/lib/lab/numbers";
+import { isAntibiotic } from "@/lib/lab/cultures";
+import { tidyColonyCount, tidyNumber } from "@/lib/lab/numbers";
 import { answerKey } from "@/lib/lab/reference";
 import { normalize } from "@/lib/lab/search";
 import type { ReportRow } from "@/lib/lab/types";
@@ -53,7 +54,7 @@ export function ResultInput({ row, options, onChange, flagged, label }: Props) {
         placeholder="—"
         onChange={(e) => onChange(e.target.value)}
         onBlur={(e) => {
-          const tidy = tidyNumber(e.target.value);
+          const tidy = row.test === "urocultivo_recuento" ? tidyColonyCount(e.target.value) : tidyNumber(e.target.value);
           if (tidy !== e.target.value) onChange(tidy);
         }}
         onKeyDown={enterMoves}
@@ -63,14 +64,16 @@ export function ResultInput({ row, options, onChange, flagged, label }: Props) {
   }
 
   // A few short answers (NEGATIVO / POSITIVO, A · B · AB · O) fit as chips; longer lists open a combobox.
-  if (row.kind === "option" && options.length > 0 && options.length <= 4 && options.join("").length <= 20) {
-    return <Chips value={row.value} options={options} onChange={onChange} label={label} flagged={flagged} />;
+  const initials = isAntibiotic(row.test);
+  if (row.kind === "option" && options.length > 0 && options.length <= 4 && (initials || options.join("").length <= 20)) {
+    return <Chips value={row.value} options={options} onChange={onChange} label={label} flagged={flagged} initials={initials} />;
   }
 
   if (row.kind === "option") {
     return <Combobox value={row.value} options={options} onChange={onChange} label={label} className={tone} />;
   }
 
+  const suggestions = options.filter((option) => answerKey(row.value) !== answerKey(option));
   return (
     <div className="flex flex-col gap-1.5">
       <textarea
@@ -83,9 +86,9 @@ export function ResultInput({ row, options, onChange, flagged, label }: Props) {
         onKeyDown={enterMoves}
         className={`${inputClass} h-auto min-h-9 resize-y py-1.5 leading-snug ${tone}`}
       />
-      {options.length > 0 && answerKey(row.value) !== answerKey(options[0]) && (
+      {suggestions.length > 0 && (
         <div className="flex flex-wrap gap-1">
-          {options.map((option) => (
+          {suggestions.map((option) => (
             <button
               key={option}
               type="button"
@@ -102,7 +105,7 @@ export function ResultInput({ row, options, onChange, flagged, label }: Props) {
 }
 
 /** Two or three answers (NEGATIVO / POSITIVO) as a segmented control. */
-function Chips({ value, options, onChange, label, flagged }: { value: string; options: readonly string[]; onChange: (v: string) => void; label: string; flagged: boolean }) {
+function Chips({ value, options, onChange, label, flagged, initials }: Omit<Props, "row"> & { value: string; initials: boolean }) {
   const current = options.find((o) => answerKey(o) === answerKey(value));
   const custom = value && !current;
   return (
@@ -115,6 +118,8 @@ function Chips({ value, options, onChange, label, flagged }: { value: string; op
             type="button"
             role="radio"
             aria-checked={selected}
+            aria-label={option}
+            title={initials ? option : undefined}
             data-result-input={i === 0 ? "" : undefined}
             onClick={() => onChange(selected ? "" : option)}
             onKeyDown={(event) => {
@@ -136,7 +141,7 @@ function Chips({ value, options, onChange, label, flagged }: { value: string; op
                 : "border-outline bg-white text-ink hover:border-navy hover:text-navy"
             }`}
           >
-            {option}
+            {initials ? option[0] : option}
           </button>
         );
       })}

@@ -8,6 +8,7 @@
 // A report copies a test's unit and reference rules when the test is added,
 // so editing this file never changes a report already issued.
 
+import { ANTIBIOGRAMS, ANTIBIOTICS } from "./cultures";
 import type { CategoryDef, CategoryKey, PanelDef, RefRule, TestDef } from "./types";
 
 // Categories, in the order their sections print ----------------------------------
@@ -29,6 +30,9 @@ export const CATEGORIES: readonly CategoryDef[] = [
   { key: "cardiologia", title: "Estudio cardiológico", short: "Cardiología" },
   { key: "farmacos", title: "Fármacos, tóxicos y vitaminas", short: "Fármacos" },
   { key: "microbiologia", title: "Bacteriología", short: "Bacteriología" },
+  { key: "urocultivo", title: "Urocultivo y antibiograma", short: "Urocultivo" },
+  { key: "cultivo_uretral", title: "Cultivo de secreción uretral y antibiograma", short: "Secreción uretral" },
+  { key: "cultivo_faringeo", title: "Cultivo de exudado faríngeo y antibiograma", short: "Exudado faríngeo" },
   { key: "otros", title: "Otros exámenes", short: "Otros" },
 ];
 
@@ -457,10 +461,36 @@ txt("microbiologia", "gram", "Gram de secreción vaginal", {
   method: "Tipo de muestra: secreción vaginal",
 });
 qual("microbiologia", "sars_cov2", "SARS-CoV-2 test rápido", { method: "Hisopado nasofaríngeo", keywords: "covid" });
-txt("microbiologia", "cultivo", "Cultivo", { keywords: "urocultivo coprocultivo antibiograma" });
+txt("microbiologia", "cultivo", "Cultivo", { keywords: "coprocultivo" });
 
-export const TESTS: Readonly<Record<string, TestDef>> = Object.fromEntries(TESTS_LIST.map((t) => [t.key, t]));
-export const TEST_LIST: readonly TestDef[] = TESTS_LIST;
+// CULTIVOS.xls. Offer the workbook wording without putting a finding into
+// a new report. In particular a culture Gram is independent of vaginal Gram.
+const noGrowth = (hours: number) =>
+  `Sin crecimiento bacteriano en los diferentes medios de cultivo después de ${hours} horas de incubación.`;
+const specimens = ["Orina", "Orina (chorro medio)", "Secreción uretral", "Exudado faríngeo"];
+txt("microbiologia", "antibiograma_muestra", "Muestra del antibiograma", { options: specimens, optional: true });
+txt("microbiologia", "antibiograma_germen", "Germen del antibiograma", { optional: true });
+
+txt("urocultivo", "urocultivo_muestra", "Muestra biológica", { options: specimens.slice(0, 2), optional: true });
+num("urocultivo", "urocultivo_recuento", "Recuento de colonias", "UFC/mL", null, { keywords: "conteo unidades formadoras de colonias" });
+txt("urocultivo", "urocultivo_resultado", "Cultivo", { options: [noGrowth(72)], optional: true });
+txt("urocultivo", "urocultivo_gram", "Gram de orina", { optional: true });
+txt("urocultivo", "urocultivo_germen", "Germen aislado", { optional: true });
+
+txt("cultivo_uretral", "uretral_gram", "Gram de secreción uretral", { optional: true });
+txt("cultivo_uretral", "uretral_resultado", "Cultivo", { options: [noGrowth(48)], optional: true });
+txt("cultivo_uretral", "uretral_germen", "Germen aislado", { optional: true });
+
+txt("cultivo_faringeo", "faringeo_gram", "Gram de exudado faríngeo", { optional: true });
+txt("cultivo_faringeo", "faringeo_resultado", "Cultivo", { options: ["Flora bacteriana normal de orofaringe."], optional: true });
+txt("cultivo_faringeo", "faringeo_germen", "Germen aislado", { optional: true });
+
+// List each drug once. The editor and saved reports also know the key of
+// each drug for each specimen.
+export const TEST_LIST: readonly TestDef[] = [...TESTS_LIST, ...ANTIBIOTICS];
+export const TESTS: Readonly<Record<string, TestDef>> = Object.fromEntries(
+  [...TESTS_LIST, ...Object.values(ANTIBIOGRAMS).flat()].map((t) => [t.key, t]),
+);
 
 // Panels: the combinations the clinic prints -------------------------------------------------------------
 
@@ -583,6 +613,23 @@ export const PANELS: readonly PanelDef[] = [
   p("hormonal_femenino", "hormonas", "Perfil hormonal femenino", ["lh", "fsh", "estradiol", "progesterona", "prolactina"]),
   p("androgenos", "hormonas", "Andrógenos", ["testosterona_total", "testosterona_libre", "dhea_so4", "androstenediona"]),
   p("cardiologico", "cardiologia", "Estudio cardiológico", ["ck_total", "ck_mb", "ldh", "troponina_i"]),
+
+  p("antibiograma", "microbiologia", "Antibiograma", ["antibiograma_muestra", "antibiograma_germen"], {
+    description: "Sensibilidad a antibióticos por germen",
+    keywords: "microbiología cultivos susceptibilidad",
+  }),
+  p("urocultivo", "urocultivo", CATEGORY.urocultivo.title, ["urocultivo_muestra", "urocultivo_recuento", "urocultivo_resultado", "urocultivo_gram", "urocultivo_germen"], {
+    description: "Cultivo de orina, recuento de colonias, Gram y germen",
+    keywords: "cultivos bacteriología microbiología positivo negativo chorro medio",
+  }),
+  p("cultivo_uretral", "cultivo_uretral", CATEGORY.cultivo_uretral.title, ["uretral_gram", "uretral_resultado", "uretral_germen"], {
+    description: "Gram, cultivo y germen de secreción uretral",
+    keywords: "cultivos bacteriología microbiología negativo",
+  }),
+  p("cultivo_faringeo", "cultivo_faringeo", CATEGORY.cultivo_faringeo.title, ["faringeo_germen", "faringeo_resultado", "faringeo_gram"], {
+    description: "Germen, cultivo y Gram de exudado faríngeo",
+    keywords: "cultivos bacteriología microbiología negativo faringe garganta orofaringe",
+  }),
 ];
 
 export const PANEL: Readonly<Record<string, PanelDef>> = Object.fromEntries(PANELS.map((panel) => [panel.key, panel]));

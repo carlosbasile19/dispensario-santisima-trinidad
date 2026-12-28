@@ -137,7 +137,7 @@ Each professional (a member with the `doctor` or `director` role) can have one b
 
 ## Laboratorio
 
-**Laboratorio** (`/dashboard/laboratorio`) is where the lab's result reports are built and handed out. It replaces the clinic's Excel boletas: the hematología, química and "formato corto" workbooks, positive/negative and with values.
+**Laboratorio** (`/dashboard/laboratorio`) is where the lab's result reports are built and handed out. It replaces the clinic's Excel boletas for hematología, química, cultivos and the qualitative and quantitative "formato corto" exams.
 
 - **Who.**
   - Doctors and administrators build, validate and correct reports (`labReports` in `roles.ts`, `can_build_lab_reports()` in the database). A doctor reports only on their own patients, as everywhere else.
@@ -152,6 +152,8 @@ Each professional (a member with the `doctor` or `director` role) can have one b
     - The hematology ones copy the clinic's workbook ("Proyecto Boleta NUEVA IMAGEN hematologia.xls", sheets `hem`, `hem+vsg` and `hto-hb`), where only the Hto is typed: Hb = Hto × 0,315 + 0,2; red cells (hidden) = Hto × 110.000 + 355.000 per mm³; VCM = Hto / red cells × 10⁷ + 3; HCM = Hb / red cells × 10⁷; CHCM = Hb × 100 / Hto. Results feed the next one unrounded, as in the sheet: Hto 38 gives Hb 12,2 · VCM 86,8 · HCM 26,8 · CHCM 32,0.
     - When Glóbulos rojos are counted and typed, VCM and HCM use the count instead (Hto × 10 / GR, Hb × 10 / GR). A measured Hb, or any other figure, is typed over the computed one ("Editar").
   - **Suggestions.** Reports started before these rows were computed keep them as they were: Hb offers the estimate as a suggestion and "Volver a calcularla" switches a row to computed.
+  - **Cultivos.** Search for “cultivos” to add Urocultivo, Cultivo de secreción uretral, Cultivo de exudado faríngeo or a standalone Antibiograma. Each culture includes an optional antibiogram. The three urine sheets in `CULTIVOS.xls` share one profile for positive and negative findings. Staff enter the count in UFC/mL, including bounds such as `> 1.000.000`. The workbook calculates dates and times only. Staff choose or dictate the findings, including incubation time.
+  - **Antibiograma.** “Agregar antibiótico” searches the 57 entries from the two lists in `CULTIVOS.xls`. The editor and dictation review count S (sensible), I (intermedio) and R (resistente) separately for each specimen. The printed report spells out each recorded answer. The same drug can have a different answer for each specimen. Each profile has one price in Presupuesto, including its component rows.
   - **Warnings.** Implausible values ("¿Valor correcto?") and a leukocyte formula that does not add up to 100 % are flagged.
   - **Autosave.** The draft saves itself a moment after typing stops. If another member saved in between, nothing is overwritten (`updated_at` check).
   4. **Revisar y validar** shows what will be signed: results, out-of-range values, empty tests (left out of the report) and the signer. `finalize_lab_report` then locks the report and copies in the patient's data and the signer. Each validated version is kept in `lab_report_versions`. **Corregir** reopens it as revision 2 with a reason, and the new documents say they replace the earlier one. Right after validating, the report page confirms the signature (`?validado=1`) and offers delivery options.

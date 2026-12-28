@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 
 import { Icon } from "@/components/crm/icons";
 import { CATEGORIES, CATEGORY, PANEL, TESTS, panelTests } from "@/lib/lab/catalog";
+import { isAntibiotic } from "@/lib/lab/cultures";
 import { panelSize, searchCatalog } from "@/lib/lab/search";
 import type { CategoryKey } from "@/lib/lab/types";
 import { Dialog } from "./dialog";
@@ -92,7 +93,7 @@ function PickerBody({
 
   const counts = useMemo(() => {
     const map = new Map<CategoryKey, number>();
-    for (const test of Object.values(TESTS)) map.set(test.category, (map.get(test.category) ?? 0) + 1);
+    for (const test of Object.values(TESTS)) if (!isAntibiotic(test.key)) map.set(test.category, (map.get(test.category) ?? 0) + 1);
     return map;
   }, []);
 

@@ -18,7 +18,7 @@ import { documentOf, stampTime } from "@/lib/lab/format";
 import { applyFormulas } from "@/lib/lab/formulas";
 import { FLAG_INFO, formatAge, patientFacts } from "@/lib/lab/reference";
 import { applyDictation, type Dictation } from "@/lib/lab/dictation";
-import { PATIENT_TYPE_LABEL, addPanel, addTest, reportNumber, tally, testsIn, withPetReferences } from "@/lib/lab/report";
+import { PATIENT_TYPE_LABEL, addPanel, addTest, missingResult, reportNumber, tally, testsIn, withPetReferences } from "@/lib/lab/report";
 import { panelSize } from "@/lib/lab/search";
 import { PATIENT_TYPES, type CategoryKey, type PatientType, type ReportContent, type ReportPatient, type ReportSigner } from "@/lib/lab/types";
 import type { BoletaReport } from "./boleta";
@@ -840,7 +840,7 @@ function ValidateDialog({
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const [view, setView] = useState<"summary" | "pdf">("summary");
-  const emptyRows = content.sections.flatMap((s) => s.rows.filter((r) => !r.value.trim()).map((r) => r.label || "Prueba sin nombre"));
+  const emptyRows = content.sections.flatMap((s) => s.rows.filter(missingResult).map((r) => r.label || "Prueba sin nombre"));
   const close = () => {
     setError(null);
     setView("summary");

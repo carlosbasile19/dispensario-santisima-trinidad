@@ -33,6 +33,7 @@ type Run =
 const EXAMPLES = [
   "Hematología completa: hemoglobina 13,5; hematocrito 41; plaquetas 250 mil; leucocitos 7.500, segmentados 60, linfocitos 35…",
   "Orina: aspecto claro, color amarillo, densidad 1.020, pH ácido 6; leucocitos 2 a 4 por campo; lo demás negativo.",
+  "Urocultivo de chorro medio, recuento de colonias cero, sin crecimiento a las 72 horas.",
   "Observación: muestra lipémica. Solicitado por la Dra. Pérez. Muestra de hoy a las 7 y media.",
 ];
 

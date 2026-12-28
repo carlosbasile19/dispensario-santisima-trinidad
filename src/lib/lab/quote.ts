@@ -9,6 +9,7 @@
 // the limits of exact integers.
 
 import { CATEGORY, PANEL, PANELS, TEST_LIST, TESTS, panelTests } from "./catalog";
+import { CULTURE_NAMES, isAntibiotic } from "./cultures";
 import { normalize } from "./search";
 import type { CategoryKey, PanelDef, TestDef } from "./types";
 
@@ -26,14 +27,14 @@ export type PriceList = Readonly<Record<string, number>>;
 // Exams that are only done inside their profile (the parts of an urine or
 // stool exam, PT's and PTT's timings) and those computed from others (LDL,
 // CHCM, INR…) carry no price of their own: they come with what they belong to.
-const SOLD_ONLY_WHOLE = ["orina_completa", "heces", "pt", "ptt"];
+const SOLD_ONLY_WHOLE = ["orina_completa", "heces", "pt", "ptt", ...Object.keys(CULTURE_NAMES)];
 const PARTS = new Set(SOLD_ONLY_WHOLE.flatMap((key) => (PANEL[key] ? panelTests(PANEL[key]) : [])));
 // Hb is estimated from the Hto in the report, but it is still an exam a patient orders and pays for.
 const SOLD_THOUGH_COMPUTED = new Set(["hemoglobina"]);
 
 /** The exams that can be priced and quoted on their own, in catalog order. */
 export const SOLD_TESTS: readonly TestDef[] = TEST_LIST.filter(
-  (test) => (!test.derive || SOLD_THOUGH_COMPUTED.has(test.key)) && !PARTS.has(test.key),
+  (test) => (!test.derive || SOLD_THOUGH_COMPUTED.has(test.key)) && !PARTS.has(test.key) && !isAntibiotic(test.key),
 );
 const SOLD = new Set(SOLD_TESTS.map((test) => test.key));
 
@@ -58,6 +59,7 @@ export function itemDetail({ kind, item }: PricedItem) {
   if (kind === "panel") {
     const panel = PANEL[item];
     if (!panel) return "";
+    if (item in CULTURE_NAMES && panel.description) return panel.description;
     const size = new Set(panelTests(panel)).size;
     return `${CATEGORY[panel.category].short} · ${size} ${size === 1 ? "prueba" : "pruebas"}`;
   }

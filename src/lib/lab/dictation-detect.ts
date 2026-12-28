@@ -3,6 +3,8 @@
 // sees the dictation being understood; the results come from Claude.
 
 import { TEST_LIST } from "./catalog";
+import { ANTIBIOTICS, CULTURE_NAMES, isAntibiotic, susceptibility } from "./cultures";
+import { tidyColonyCount } from "./numbers";
 
 type Term = { tokens: string[]; label: string };
 
@@ -12,13 +14,13 @@ const tokensOf = (text: string) =>
     .normalize("NFD")
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
-    .replace(/[^a-z0-9.,]+/g, " ")
+    .replace(/[^a-z0-9.,<>=≤≥]+/g, " ")
     .split(" ")
     .map((token) => token.replace(/^[.,]+|[.,]+$/g, ""))
     .filter(Boolean);
 
 /** Labels too common in speech to mean a test. */
-const SKIP = new Set(["otros", "color", "olor", "aspecto"]);
+const SKIP = new Set(["otros", "color", "olor", "aspecto", "de"]);
 
 const TERMS: Term[] = (() => {
   const terms: Term[] = [];
@@ -30,10 +32,18 @@ const TERMS: Term[] = (() => {
     seen.add(key);
     terms.push({ tokens, label });
   };
+  for (const phrases of Object.values(CULTURE_NAMES)) for (const phrase of phrases) add(phrase, phrases[0]);
+  add("germen", "Germen aislado");
+  add("conteo de colonias", "Recuento de colonias");
   for (const test of TEST_LIST) {
     // "Transaminasa oxalacética (TGO)" is said either way.
     const label = test.label.replace(/\s*\(.*?\)\s*/g, " ").trim();
     add(label, test.label);
+    if (isAntibiotic(test.key)) {
+      if (label.includes(" / ")) add(label.replace(" / ", " con "), test.label);
+      else if (test.keywords) add(test.keywords, test.label);
+      continue;
+    }
     for (const inner of test.label.match(/\((.*?)\)/g) ?? []) add(inner.slice(1, -1), test.label);
     // Short keywords are abbreviations people say: "hb", "hto", "tgo".
     for (const word of (test.keywords ?? "").split(" ")) if (word.length >= 2 && word.length <= 4) add(word, test.label);
@@ -44,7 +54,9 @@ const TERMS: Term[] = (() => {
 const BY_FIRST = new Map<string, Term[]>();
 for (const term of TERMS) BY_FIRST.set(term.tokens[0], [...(BY_FIRST.get(term.tokens[0]) ?? []), term]);
 
-const FIGURE = /^[<>]?\d+([.,]\d+)*$/;
+const FIGURE = /^(?:[<>]=?|[≤≥])?\d+([.,]\d+)*$/;
+const COLONY_COUNT = /^(?:(?:mas|menos|mayor|menor) (?:de|que) |(?:[<>]=?|[≤≥])\s*)?(?:cero|un|\d+(?:[.,]\d+)*)(?: (?:mil|millon|millones))?\b/;
+const DRUG_LABELS = new Set(ANTIBIOTICS.map((test) => test.label));
 const ANSWERS = new Set(["negativo", "positivo", "trazas", "normal", "reactivo", "escasas", "escasos", "moderadas", "moderados", "abundantes", "claro", "clara", "turbio", "amarillo", "amarilla"]);
 
 export type Mention = { label: string; value: string };
@@ -60,14 +72,31 @@ const CORRECTION_WORDS = 8;
  */
 export function detectMentions(text: string): Mention[] {
   const tokens = tokensOf(text);
+  const termAt = (index: number) => BY_FIRST.get(tokens[index])?.find((t) => t.tokens.every((token, k) => tokens[index + k] === token));
   const found: (Mention & { at: number })[] = [];
   for (let i = 0; i < tokens.length; i++) {
-    const term = BY_FIRST.get(tokens[i])?.find((t) => t.tokens.every((token, k) => tokens[i + k] === token));
+    const term = termAt(i);
     if (!term) continue;
     let value = "";
     const end = i + term.tokens.length;
     for (let j = end; j < Math.min(end + 4, tokens.length); j++) {
-      if (BY_FIRST.has(tokens[j]) && j > end) break;
+      if (termAt(j)) break;
+      if (DRUG_LABELS.has(term.label)) {
+        if (tokens[j] === "no") break;
+        const answer = susceptibility(tokens[j]);
+        if (answer) {
+          value = answer.toUpperCase();
+          break;
+        }
+        continue;
+      }
+      if (term.label === "Recuento de colonias") {
+        const phrase = tokens.slice(j, j + 5).join(" ").match(COLONY_COUNT);
+        if (phrase) {
+          value = tidyColonyCount(phrase[0]);
+          break;
+        }
+      }
       if (FIGURE.test(tokens[j])) {
         value = tokens[j + 1] === "mil" ? `${tokens[j]} mil` : tokens[j];
         break;

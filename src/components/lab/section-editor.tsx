@@ -3,12 +3,15 @@
 import { useState } from "react";
 
 import { Icon } from "@/components/crm/icons";
+import { Select } from "@/components/crm/select";
 import { inputClass } from "@/components/crm/styles";
 import { CATEGORY, TESTS } from "@/lib/lab/catalog";
+import { ANTIBIOGRAMS, antibiogramTotals, isAntibiotic } from "@/lib/lab/cultures";
+import { implausible } from "@/lib/lab/dictation";
 import { FORMULAS, estimateHemoglobin } from "@/lib/lab/formulas";
 import { formatNumber, parseResult } from "@/lib/lab/numbers";
 import { FLAG_INFO, autoFlag, checkable, flagFor, referenceLines, type PatientFacts } from "@/lib/lab/reference";
-import { customRow, differentialTotal, groupRows, rowFromTest } from "@/lib/lab/report";
+import { LIMITS, customRow, differentialTotal, groupRows, rowFromTest } from "@/lib/lab/report";
 import type { Flag, FlagOverride, ReportRow, ReportSection, ResultKind } from "@/lib/lab/types";
 import { PopoverMenu } from "./popover-menu";
 import { ResultInput } from "./result-input";
@@ -69,6 +72,51 @@ export function DifferentialNotice({ section, review = false }: { section: Repor
 
 type Values = Map<string, string>;
 
+export function AntibiogramSummary({ rows, dictated = false }: { rows: Pick<ReportRow, "test" | "value">[]; dictated?: boolean }) {
+  const counts = antibiogramTotals(rows);
+  const total = counts.Sensible + counts.Intermedio + counts.Resistente;
+  return (
+    <div role="status" className="min-w-0 flex-1 basis-56">
+      <p className="text-sm font-medium text-navy">
+        {dictated ? "Antibiograma dictado" : "Antibiograma"}{total > 0 && ` · ${total} ${total === 1 ? "resultado" : "resultados"}`}
+      </p>
+      <p className="text-[12px] text-muted">
+        S · Sensible ({counts.Sensible}) · I · Intermedio ({counts.Intermedio}) · R · Resistente ({counts.Resistente})
+      </p>
+    </div>
+  );
+}
+
+function AntibiogramPicker({ section, onChange }: { section: ReportSection; onChange: (section: ReportSection) => void }) {
+  const drugs = ANTIBIOGRAMS[section.category];
+  if (!drugs) return null;
+  if (section.category === "microbiologia" && !section.rows.some((row) => row.test?.startsWith("antibiograma_") || isAntibiotic(row.test))) return null;
+
+  const present = new Set(section.rows.map((row) => row.test));
+  const available = drugs.filter((drug) => !present.has(drug.key));
+  return (
+    <div className="flex flex-wrap items-center gap-3 border-t border-line bg-cream/50 px-4 py-3 sm:px-5">
+      <AntibiogramSummary rows={section.rows} />
+      {available.length > 0 && (
+        <Select
+          size="sm"
+          className="w-full sm:w-56"
+          aria-label="Agregar antibiótico"
+          placeholder="Agregar antibiótico"
+          searchPlaceholder="Buscar antibiótico…"
+          triggerIcon="plus"
+          panelMinWidth={310}
+          searchable
+          disabled={section.rows.length >= LIMITS.rowsPerSection}
+          value=""
+          options={available.map(({ key, label, keywords }) => ({ value: key, label, keywords }))}
+          onValueChange={(key) => onChange({ ...section, rows: [...section.rows, rowFromTest(TESTS[key])] })}
+        />
+      )}
+    </div>
+  );
+}
+
 export function SectionEditor({
   section,
   facts,
@@ -114,7 +162,7 @@ export function SectionEditor({
           />
         </div>
         <span className="hidden text-[12px] text-muted sm:inline">
-          {filled} de {section.rows.length}
+          {ANTIBIOGRAMS[section.category] ? `${filled} ${filled === 1 ? "resultado" : "resultados"}` : `${filled} de ${section.rows.length}`}
         </span>
         <PopoverMenu
           label={`Opciones de ${section.title}`}
@@ -166,6 +214,7 @@ export function SectionEditor({
       ))}
 
       <DifferentialNotice section={section} />
+      <AntibiogramPicker section={section} onChange={onChange} />
 
       {section.rows.length === 0 && <p className="px-5 py-6 text-center text-sm text-muted">Esta sección no tiene pruebas todavía.</p>}
 
@@ -245,9 +294,7 @@ function RowEditor({
   const label = row.label || "Prueba";
 
   // Hints under the field.
-  const number = parseResult(row.value);
-  const plausible = test?.plausible;
-  const implausible = row.kind === "number" && number !== null && plausible && (number < plausible[0] || number > plausible[1]);
+  const warning = implausible(row.test, row.value);
   const formula = row.derive ? FORMULAS[row.derive] : null;
   const missing = formula && !row.value ? formula.needs.filter((key) => !parseResult(values.get(key) ?? "")) : [];
   const suggestion = suggest(row, values);
@@ -294,12 +341,7 @@ function RowEditor({
         ) : (
           <ResultInput row={row} options={options} flagged={Boolean(flag)} label={`Resultado de ${label}`} onChange={(value) => onChange({ value })} />
         )}
-        {implausible && plausible && (
-          <p className="mt-1 text-[11px] leading-snug text-[#7a5300]">
-            ¿Valor correcto? Lo esperable está entre {formatNumber(plausible[0])} y {formatNumber(plausible[1])}
-            {row.unit ? ` ${row.unit}` : ""}.
-          </p>
-        )}
+        {warning && <p className="mt-1 text-[11px] leading-snug text-[#7a5300]">{warning}</p>}
         {missing.length > 0 && (
           <p className="mt-1 text-[11px] leading-snug text-stone">Se calcula con {missing.map((key) => TESTS[key]?.label ?? key).join(", ")}.</p>
         )}
