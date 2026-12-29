@@ -52,7 +52,7 @@ const PER_FIELD = [
   "0 - 2 x CMP", "1 - 3 x CMP", "2 - 4 x CMP", "3 - 5 x CMP", "4 - 6 x CMP", "5 - 7 x CMP", "6 - 8 x CMP",
   "7 - 9 x CMP", "8 - 10 x CMP", "10 - 12 x CMP", "11 - 13 x CMP", "12 - 15 x CMP", "13 - 15 x CMP",
   "15 - 17 x CMP", "17 - 20 x CMP", "18 - 20 x CMP", "20 - 23 x CMP", "20 - 25 x CMP", "23 - 25 x CMP",
-  "25 - 30 x CMP", "30 - 35 x CMP", "40 - 45 x CMP", "50 - 60 x CMP", "Más 100 x emp", "Incontables por campo",
+  "25 - 30 x CMP", "30 - 35 x CMP", "40 - 45 x CMP", "50 - 60 x CMP", "Más 100 x CMP", "Incontables por campo",
 ] as const;
 const AMOUNTS = ["ESCASOS", "MODERADOS", "ABUNDANTES", "NO VISIBLES"] as const;
 const DILUTIONS_8_16 = "< 1:8 diluciones: NEGATIVO\n> 1:16 diluciones: POSITIVO";
@@ -101,8 +101,8 @@ num("hematologia", "linfocitos", "Linfocitos", "%", null, { plausible: [0, 100] 
 num("hematologia", "eosinofilos", "Eosinófilos", "%", null, { plausible: [0, 100] });
 num("hematologia", "monocitos", "Monocitos", "%", null, { plausible: [0, 100] });
 num("hematologia", "basofilos", "Basófilos", "%", null, { plausible: [0, 100] });
-num("hematologia", "vsg_1", "VSG 1.ª hora", "mm", null, { plausible: [0, 150], keywords: "eritrosedimentacion sedimentacion" });
-num("hematologia", "vsg_2", "VSG 2.ª hora", "mm", null, { plausible: [0, 150] });
+num("hematologia", "vsg_1", "VSG 1.ª hora", "mm/h", null, { plausible: [0, 150], keywords: "eritrosedimentacion sedimentacion" });
+num("hematologia", "vsg_2", "VSG 2.ª hora", "mm/h", null, { plausible: [0, 150] });
 num("hematologia", "katz", "Índice de Katz", "mm", null, { derive: "katz", decimals: 1 });
 opt("hematologia", "drepanocitos", "Drepanocitos", ["NO SE OBSERVARON", "SE OBSERVARON"], { normal: ["NO SE OBSERVARON"] });
 opt("hematologia", "gota_gruesa", "Gota gruesa", ["NO SE OBSERVARON HEMATOZOARIOS", "POSITIVO P. VIVAX", "POSITIVO P. FALCIPARUM"], {
